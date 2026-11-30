@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Marvel Hero Rush / 超英击战 組牌工具</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="styles.css?v=20261130v">
+</head>
+<body class="text-slate-800 h-screen overflow-hidden">
+  <div id="auth-gate" class="auth-gate hidden">
+    <form id="auth-form" class="auth-card">
+      <h1 id="auth-heading" class="text-xl font-bold">登入</h1>
+      <p id="auth-title" class="text-sm text-slate-500 mt-1 mb-4">登入後可以儲存牌組、記錄已擁有的卡，以及載入牌組同查看私人牌組。</p>
+      <input id="auth-user" type="text" autocomplete="username" data-i18n-placeholder="auth.user" placeholder="帳號" required
+             class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mb-2">
+      <input id="auth-pass" type="password" autocomplete="current-password" data-i18n-placeholder="auth.pass" placeholder="密碼" required
+             class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mb-2">
+      <p id="auth-msg" class="text-xs text-red-600 mb-3"></p>
+      <button id="auth-submit" type="submit" class="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-lg font-medium">登入</button>
+      <button id="auth-switch" type="button" class="w-full mt-2 py-2 text-sm text-slate-600">沒有帳號？註冊</button>
+      <button id="auth-cancel" type="button" data-i18n="auth.cancel" class="w-full mt-1 py-2 text-sm text-slate-400">返回瀏覽</button>
+    </form>
+  </div>
+  <div id="app-root" class="h-screen overflow-hidden flex flex-col lg:flex-row">
+    <main class="flex-1 p-3 md:p-5 min-h-0 flex flex-col overflow-hidden">
+      <header class="app-header mb-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h1 id="brand" data-i18n="brand" class="text-xl md:text-2xl font-bold">Marvel Hero Rush / 超英擊戰</h1>
+          <div class="header-tools flex items-center gap-2">
+            <div class="quick-row lang-switch">
+              <button type="button" class="chip chip-lang" data-lang="zh">簡體</button>
+              <button type="button" class="chip chip-lang" data-lang="tw">繁體</button>
+              <button type="button" class="chip chip-lang" data-lang="en">EN</button>
+            </div>
+            <nav class="app-nav">
+              <button type="button" class="nav-btn is-on" data-screen="catalog" data-i18n="nav.catalog">圖鑑</button>
+              <button type="button" class="nav-btn" data-screen="builder" data-i18n="nav.builder">組卡</button>
+              <button type="button" class="nav-btn" data-screen="share" data-i18n="nav.share">牌組共享</button>
+              <button type="button" class="nav-btn" data-screen="duel" data-i18n="nav.duel">試玩</button>
+            </nav>
+            <span id="who" class="text-xs"></span>
+            <button id="btn-login" type="button" data-i18n="auth.login" class="text-xs px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white">登入</button>
+            <button id="btn-logout" type="button" data-i18n="auth.logout" class="is-off text-xs px-2 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800">登出</button>
+          </div>
+        </div>
+        <div class="hero-banner" aria-hidden="true"></div>
+        <div class="page-stripe" aria-hidden="true">
+          <span class="stripe-red"></span>
+          <span class="stripe-yellow"></span>
+          <span class="stripe-blue"></span>
+          <span class="stripe-green"></span>
+        </div>
+        <p class="header-sub text-sm mt-2"><span id="screen-note">圖鑑</span><span id="count-sep"> · </span><span id="count-line">共 0 張</span></p>
+        <p id="rule-note" class="header-sub text-xs mt-1">MR、SEC 等版本會分開顯示。記錄已擁有需要登入。</p>
+        <p id="guest-note" class="text-xs mt-1 is-off"></p>
+        <p id="tw-name-note" class="header-sub text-xs mt-1 is-off"></p>
+      </header>
+
+      <div id="browser-tools" class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 md:p-4 mb-4 sticky top-0 z-10">
+        <div class="flex flex-wrap gap-2 mb-3">
+          <input id="search" type="text" data-i18n-placeholder="search" placeholder="搜尋卡名 / 效果 / 卡號..."
+                 class="flex-1 min-w-[180px] border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+          <div class="multi-filter" id="filter-series" data-i18n-empty="filter.series" data-empty-label="全部系列">
+            <button type="button" class="multi-filter-btn">全部系列</button>
+            <div class="multi-filter-menu hidden"></div>
+          </div>
+          <div class="multi-filter" id="filter-type" data-i18n-empty="filter.type" data-empty-label="全部技能類型">
+            <button type="button" class="multi-filter-btn">全部技能類型</button>
+            <div class="multi-filter-menu hidden">
+              <label><input type="checkbox" value="TRIG"><span data-en="TRIG" data-zh="触发" data-tw="觸發">TRIG</span></label>
+              <label><input type="checkbox" value="AUTO"><span data-en="AUTO" data-zh="常驻" data-tw="常駐">AUTO</span></label>
+              <label><input type="checkbox" value="ACTI"><span data-en="ACTI" data-zh="起动" data-tw="起動">ACTI</span></label>
+              <label><input type="checkbox" value="COUNTER"><span data-en="COUNTER" data-zh="应对" data-tw="應對">COUNTER</span></label>
+              <label><input type="checkbox" value="UNIQUE"><span data-en="UNIQUE" data-zh="唯一" data-tw="唯一">UNIQUE</span></label>
+            </div>
+          </div>
+          <div class="multi-filter" id="filter-zone" data-i18n-empty="filter.zone" data-empty-label="全部效果位置">
+            <button type="button" class="multi-filter-btn">全部效果位置</button>
+            <div class="multi-filter-menu hidden">
+              <label><input type="checkbox" value="FIELD"><span data-en="FIELD" data-zh="场上" data-tw="場上">FIELD</span></label>
+              <label><input type="checkbox" value="HAND"><span data-en="HAND" data-zh="手牌" data-tw="手牌">HAND</span></label>
+              <label><input type="checkbox" value="BATTLE"><span data-en="BATTLE" data-zh="战区" data-tw="戰區">BATTLE</span></label>
+              <label><input type="checkbox" value="RETREAT"><span data-en="RETREAT" data-zh="撤退" data-tw="撤退">RETREAT</span></label>
+              <label><input type="checkbox" value="BASE"><span data-en="BASE" data-zh="基地" data-tw="基地">BASE</span></label>
+              <label><input type="checkbox" value="WING"><span data-en="WING" data-zh="侧翼" data-tw="側翼">WING</span></label>
+            </div>
+          </div>
+          <div class="multi-filter" id="filter-trait" data-i18n-empty="filter.trait" data-empty-label="全部特徵">
+            <button type="button" class="multi-filter-btn">全部特徵 (Trait)</button>
+            <div class="multi-filter-menu hidden"></div>
+          </div>
+          <span id="own-progress" class="own-progress">已擁有 0 / 0</span>
+          <select id="sort-by" class="border border-slate-300 rounded-lg px-2 py-2 text-sm">
+            <option value="card_no" data-i18n="sort.card_no">排序：卡號</option>
+            <option value="name" data-i18n="sort.name">排序：卡名</option>
+            <option value="level" data-i18n="sort.level">排序：Level</option>
+            <option value="power" data-i18n="sort.power">排序：力量</option>
+            <option value="attribute" data-i18n="sort.attribute">排序：顏色</option>
+          </select>
+          <button id="btn-reset" data-i18n="reset" class="px-3 py-2 text-sm bg-slate-200 hover:bg-slate-300 rounded-lg">重置</button>
+          <button type="button" id="filter-toggle" class="filter-toggle" data-i18n="filter.toggle">篩選</button>
+        </div>
+        <div class="quick-picks mb-2">
+          <div class="quick-row">
+            <span class="chip-label" data-i18n="chip.color">顏色：</span>
+            <button type="button" class="chip chip-Red" data-group="attr" data-value="Red" data-en="Red" data-zh="红色" data-tw="紅色">Red</button>
+            <button type="button" class="chip chip-Yellow" data-group="attr" data-value="Yellow" data-en="Yellow" data-zh="黄色" data-tw="黃色">Yellow</button>
+            <button type="button" class="chip chip-Blue" data-group="attr" data-value="Blue" data-en="Blue" data-zh="蓝色" data-tw="藍色">Blue</button>
+            <button type="button" class="chip chip-Green" data-group="attr" data-value="Green" data-en="Green" data-zh="绿色" data-tw="綠色">Green</button>
+            <button type="button" class="chip chip-Orange" data-group="attr" data-value="Orange" data-en="Orange" data-zh="橙色" data-tw="橙色">Orange</button>
+            <button type="button" class="chip chip-Purple" data-group="attr" data-value="Purple" data-en="Purple" data-zh="紫色" data-tw="紫色">Purple</button>
+          </div>
+          <div class="quick-row">
+            <span class="chip-label" data-i18n="chip.level">等級：</span>
+            <button type="button" class="chip chip-level" data-group="level" data-value="1">Lv1</button>
+            <button type="button" class="chip chip-level" data-group="level" data-value="2">Lv2</button>
+            <button type="button" class="chip chip-level" data-group="level" data-value="3">Lv3</button>
+            <button type="button" class="chip chip-level" data-group="level" data-value="4">Lv4</button>
+            <button type="button" class="chip chip-level" data-group="level" data-value="5">Lv5</button>
+            <button type="button" class="chip chip-level" data-group="level" data-value="6">Lv6</button>
+          </div>
+          <div class="quick-row" id="rarity-row">
+            <span class="chip-label" data-i18n="chip.rarity">稀有度：</span>
+            <button type="button" class="chip chip-rarity" data-group="rarity" data-value="C">C</button>
+            <button type="button" class="chip chip-rarity" data-group="rarity" data-value="R">R</button>
+            <button type="button" class="chip chip-rarity" data-group="rarity" data-value="SR">SR</button>
+            <button type="button" class="chip chip-rarity" data-group="rarity" data-value="GR">GR</button>
+            <button type="button" class="chip chip-rarity" data-group="rarity" data-value="UR">UR</button>
+            <button type="button" class="chip chip-rarity" data-group="rarity" data-value="MR">MR</button>
+            <button type="button" class="chip chip-rarity" data-group="rarity" data-value="SEC">SEC</button>
+          </div>
+          <div class="quick-row" id="own-view-row">
+            <span class="chip-label" data-i18n="chip.own">收藏：</span>
+            <button type="button" class="chip chip-view is-on" data-own-view="all" data-i18n="own.all">全部</button>
+            <button type="button" class="chip chip-view" data-own-view="owned" data-i18n="own.owned">已擁有</button>
+            <button type="button" class="chip chip-view" data-own-view="missing" data-i18n="own.missing">未擁有</button>
+          </div>
+          <div class="quick-row is-off" id="deck-view-row">
+            <button type="button" class="chip chip-view is-on" data-view="all" data-i18n="view.all">全部卡</button>
+            <button type="button" class="chip chip-view" data-view="out" data-i18n="view.out">未入牌組</button>
+            <button type="button" class="chip chip-view" data-view="in" data-i18n="view.in">已入牌組</button>
+          </div>
+          <div class="quick-row is-off" id="owned-only-row">
+            <button type="button" class="chip" id="owned-only" data-i18n="ownedOnly">只用已擁有的卡</button>
+          </div>
+          <div class="quick-row is-off" id="size-row">
+            <button type="button" class="chip chip-size is-on" data-size="large" data-i18n="size.large">大卡</button>
+            <button type="button" class="chip chip-size" data-size="compact" data-i18n="size.compact">小卡</button>
+          </div>
+        </div>
+        <div class="shown-line text-xs text-slate-500"><span id="shown-label">顯示</span> <span id="shown-count">0</span> <span id="shown-unit">張</span> · <span id="browse-note">點卡圖放大</span><button type="button" id="own-add-all" class="own-add-all is-off">全部 +1</button></div>
+      </div>
+
+      <div id="share-tools" class="share-tools is-off">
+        <input id="share-search" type="search" data-i18n-placeholder="share.search" placeholder="搜尋牌組名 / 作者 / 卡名..."
+               class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <div class="quick-row">
+          <button type="button" class="chip chip-deck is-on" data-share-style="visual" data-i18n="deck.visual">卡圖</button>
+          <button type="button" class="chip chip-deck" data-share-style="list" data-i18n="deck.list">清單</button>
+        </div>
+      </div>
+
+      <div id="card-list" class="card-grid flex-1 overflow-auto"></div>
+      <div id="shop-view" class="is-off flex-1 overflow-auto"></div>
+      <div id="share-view" class="is-off flex-1 overflow-auto"></div>
+      <div id="duel-view" class="duel-view is-off flex-1 overflow-auto"></div>
+      <p class="fan-notice">
+        <span id="fan-notice-zh" data-zh="本网站为非官方粉丝资料站，所有卡牌插图版权属 Marvel 所有，图片仅供玩家参考讨论，未获官方授权；如有版权方要求，会即时移除相关图片。" data-tw="本網站為非官方粉絲資料站，所有卡牌插圖版權屬 Marvel 所有，圖片僅供玩家參考討論，未獲官方授權；如有版權方要求，會即時移除相關圖片。">本網站為非官方粉絲資料站，所有卡牌插圖版權屬 Marvel 所有，圖片僅供玩家參考討論，未獲官方授權；如有版權方要求，會即時移除相關圖片。</span>
+        <span>This website is an unofficial fan resource. All card illustrations are copyright Marvel. Images are for player reference and discussion only and are not officially authorized. Related images will be removed immediately if requested by the rights holder.</span>
+      </p>
+    </main>
+
+    <aside id="deck-panel" class="w-full lg:w-[26rem] h-72 lg:h-screen shrink-0 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col shadow-lg">
+      <div class="px-4 pt-4 pb-3 border-b border-slate-200">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="font-bold text-lg" data-i18n="deck.title">我的牌組</h2>
+          <div class="quick-row">
+            <button type="button" class="chip chip-deck is-on" data-deck-style="visual" data-i18n="deck.visual">卡圖</button>
+            <button type="button" class="chip chip-deck" data-deck-style="list" data-i18n="deck.list">清單</button>
+          </div>
+        </div>
+        <p class="text-sm text-slate-500 mt-1"><span id="deck-count">0</span> / 50</p>
+        <p id="deck-avg" class="text-xs text-slate-500 mt-1">平均 Level · 平均力量</p>
+        <p class="text-xs text-slate-500 mt-0.5">Rush <span id="rush-count">0</span> / 9</p>
+        <div id="deck-limit-msg" class="text-xs text-red-600 mt-1 hidden"></div>
+      </div>
+      <div id="deck-stats" class="px-4 py-3 text-xs text-slate-600 border-b border-slate-100"></div>
+      <div id="deck-list" class="flex-1 overflow-y-auto px-3 py-3"></div>
+      <div class="p-3 border-t border-slate-200 space-y-2">
+        <button id="btn-save" data-i18n="deck.save" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm rounded-lg font-medium">儲存牌組</button>
+        <button id="btn-load" data-i18n="deck.load" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm rounded-lg font-medium">載入已儲存牌組</button>
+        <button id="btn-clear" data-i18n="deck.clear" class="w-full py-2 bg-slate-200 hover:bg-slate-300 text-sm rounded-lg">清空目前牌組</button>
+      </div>
+    </aside>
+  </div>
+
+  <div id="save-modal" class="fixed inset-0 modal-bg z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-sm w-full p-5">
+      <h3 class="font-bold text-lg mb-3" data-i18n="save.title">儲存牌組</h3>
+      <input id="save-name" type="text" data-i18n-placeholder="save.placeholder" placeholder="輸入牌組名稱..."
+             class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+      <div class="flex gap-2 mb-4">
+        <button type="button" id="save-private" class="chip is-on" data-i18n="save.private">私人</button>
+        <button type="button" id="save-public" class="chip" data-i18n="save.public">公開</button>
+      </div>
+      <div class="flex gap-2">
+        <button id="save-confirm" data-i18n="save.confirm" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm rounded-lg">確認儲存</button>
+        <button id="save-cancel" data-i18n="cancel" class="flex-1 py-2 bg-slate-200 hover:bg-slate-300 text-sm rounded-lg">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="load-modal" class="fixed inset-0 modal-bg z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 max-h-[80vh] flex flex-col">
+      <h3 class="font-bold text-lg mb-3" data-i18n="load.title">已儲存的牌組</h3>
+      <div id="saved-list" class="flex-1 overflow-y-auto space-y-2 mb-4"></div>
+      <button id="load-cancel" data-i18n="close" class="w-full py-2 bg-slate-200 hover:bg-slate-300 text-sm rounded-lg">關閉</button>
+    </div>
+  </div>
+
+  <div id="buy-modal" class="fixed inset-0 modal-bg z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-sm w-full p-5">
+      <h3 class="font-bold text-lg mb-1" data-i18n="buy.title">購買</h3>
+      <p id="buy-title" class="text-sm text-slate-500 mb-3"></p>
+      <input id="buy-name" type="text" data-i18n-placeholder="buy.name" placeholder="稱呼" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mb-2">
+      <input id="buy-contact" type="text" data-i18n-placeholder="buy.contact" placeholder="聯絡方式" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mb-2">
+      <p id="buy-msg" class="text-xs text-red-600 mb-3"></p>
+      <div class="flex gap-2">
+        <button id="buy-confirm" type="button" data-i18n="buy.pay" class="flex-1 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded-lg">前往付款</button>
+        <button id="buy-cancel" type="button" data-i18n="cancel" class="flex-1 py-2 bg-slate-200 hover:bg-slate-300 text-sm rounded-lg">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="preview-modal" class="fixed inset-0 modal-bg z-50 hidden flex items-center justify-center p-4">
+    <div class="preview-shell">
+      <button id="preview-close" class="preview-close" data-i18n-title="preview.close" title="關閉">✕</button>
+      <div class="preview-panel">
+        <img id="preview-image" alt="">
+        <div class="preview-info">
+          <h3 id="preview-name" class="font-bold text-lg pr-8"></h3>
+          <p id="preview-name-note" class="text-xs text-slate-400 mt-1 is-off"></p>
+          <p id="preview-meta" class="text-xs text-slate-500 mt-1"></p>
+          <p id="preview-effect" class="text-sm text-slate-700 mt-3 whitespace-pre-wrap"></p>
+          <div id="preview-qty" class="card-actions mt-4">
+            <button type="button" id="preview-remove" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 text-lg leading-none flex items-center justify-center">−</button>
+            <span id="preview-count" class="text-sm font-bold text-blue-700">0/3</span>
+            <button type="button" id="preview-add" class="w-8 h-8 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-lg leading-none flex items-center justify-center">+</button>
+          </div>
+          <button type="button" id="preview-build" class="preview-build is-off" data-i18n="preview.build">用呢張卡組牌</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=20261130af"></script>
+</body>
+</html>
