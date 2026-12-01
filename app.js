@@ -6783,7 +6783,7 @@ function onBase(index) {
 function duelThumb(id, faceDown, mine, unit) {
   if (faceDown && !mine) return `<div class="duel-back"></div>`;
   const card = cardById.get(id);
-  const art = artSrc(card) ? `<img src="${escapeHtml(artSrc(card))}" alt="">` : `<div class="duel-back"></div>`;
+  const art = artSrc(card) ? `<img src="${escapeHtml(artSrc(card))}" alt="" draggable="false">` : `<div class="duel-back"></div>`;
   const printed = cardPower(card);
   const power = unit && !faceDown ? unitPower(unit) : printed;
   const tone = unit && !faceDown && power > printed ? "is-up" : (unit && !faceDown && power < printed ? "is-down" : "");
@@ -7506,7 +7506,9 @@ function onDuelClick(event) {
     if (counterAction === "counter-done") closeCounter();
     if (counterAction === "cancel") duel.pending = null;
     if (counterAction === "pay-ok" && duel.pending?.type === "pay" && paySum() === duel.pending.need) {
+      const slot = duel.pending.slot;
       duel.pending = { type: "place", hand: duel.pending.hand, pay: duel.pending.pay };
+      if (slot) placeCalled(slot);
     }
     if (button.dataset.duelHand != null) onHand(Number(button.dataset.duelHand));
     if (button.dataset.duelSlot != null) onSlot(button.dataset.duelSlot);
@@ -7521,7 +7523,9 @@ function onDuelClick(event) {
   if (action === "acti") duel.pending = duel.pending?.type === "acti" ? null : { type: "acti" };
   if (action === "cancel") duel.pending = null;
   if (action === "pay-ok" && duel.pending?.type === "pay" && paySum() === duel.pending.need) {
+    const slot = duel.pending.slot;
     duel.pending = { type: "place", hand: duel.pending.hand, pay: duel.pending.pay };
+    if (slot) placeCalled(slot);
   }
   if (action === "end") startBattle();
   if (action === "arrange") {
@@ -7624,9 +7628,9 @@ function dropZones(source) {
         if (me().base.length >= 6) return false;
         if (pendingType === "place" || pendingType === "call") return true;
         if (!pendingType && !duel.deployed) return true;
-        return !pendingType && duel.deployed && calling && !blocked && level >= 1 && level < 4;
+        return !pendingType && duel.deployed && calling && !blocked && level >= 1;
       }
-      return calling && !blocked && level >= 1 && level < 4 && !me()[key];
+      return calling && !blocked && level >= 1 && !me()[key];
     });
   }
   if (source.kind === "battle" && duel.phase === "battle" && duel.arranging) {
@@ -7680,7 +7684,7 @@ function startCallOn(index, slot) {
     return;
   }
   if (level >= 4) {
-    duel.pending = { type: "pay", hand: index, pay: [], need: level };
+    duel.pending = { type: "pay", hand: index, pay: [], need: level, slot };
     duelLog(dt("payFirst"));
     return;
   }
@@ -7725,7 +7729,7 @@ function applyDrop(source, zone) {
     }
     if (duel.calls >= callLimit()) return;
     if (level >= 4) {
-      duel.pending = { type: "pay", hand: source.index, pay: [], need: level };
+      duel.pending = { type: "pay", hand: source.index, pay: [], need: level, slot };
       duelLog(dt("payFirst"));
       return;
     }
@@ -7803,6 +7807,8 @@ function onDuelPointerDown(event) {
   const source = dragSourceFrom(event.target);
   if (!source) return;
   duelDrag = { ...source, x: event.clientX, y: event.clientY, moved: false, pointerId: event.pointerId };
+  const handle = event.target.closest?.("[data-duel-hand], [data-duel-base], [data-duel-slot]") || event.target;
+  try { handle.setPointerCapture?.(event.pointerId); } catch (error) { /* the gesture still tracks on pointermove */ }
   document.addEventListener("pointermove", onDuelPointerMove);
   document.addEventListener("pointerup", onDuelPointerUp);
   document.addEventListener("pointercancel", onDuelPointerUp);
@@ -7843,6 +7849,7 @@ function bindEvents() {
     renderDuel();
   });
   $("duel-view").addEventListener("pointerdown", onDuelPointerDown);
+  $("duel-view").addEventListener("dragstart", (event) => event.preventDefault());
   $("duel-view").addEventListener("pointerover", (event) => {
     if (duelDrag?.moved) return;
     const look = event.target.closest("[data-duel-look]");
