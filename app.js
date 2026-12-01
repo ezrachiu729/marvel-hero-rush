@@ -3011,7 +3011,7 @@ function consumeClause(text, full) {
     [/^you show (?:the )?top (?:(\d+) )?cards? of your deck.+?(?= if you do|$)/i, (m) => ({ step: { op: "reorder", n: m[1] ? Number(m[1]) : 1 }, used: m[0].length })],
     [/^you reveal (?:the )?top (?:(\d+) )?cards? of your deck.+?(?= if you do|$)/i, (m) => ({ step: { op: "look", n: m[1] ? Number(m[1]) : 1, rest: /prune the rest/i.test(full) ? "void" : "retreat", feature: (full.match(/with 【([^】]+)】/i) || [])[1] || "" }, used: m[0].length })],
     [/^(?:this card|that character) (?:may )?takes? BATTLE(?:-BASE)? Move once/i, (m) => ({ step: { op: "effect-move", self: /this card/i.test(m[0]) }, used: m[0].length })],
-    [/^you retreat that character/i, (m) => ({ step: { op: "retreat-unit", side: "foe", zone: "battle" }, used: m[0].length })],
+    [/^you retreat that character/i, (m) => ({ step: { op: "retreat-unit", side: "foe", zone: "battle", focus: true }, used: m[0].length })],
     [/^you prune that character/i, (m) => ({ step: { op: "prune-self", hostOnly: true }, used: m[0].length })],
     [/^you retreat up to (\d+) of (your opponent's|your) (.*?) (?:in|on) (BATTLE|BASE|the field|FIELD)/i, (m) => ({ step: { op: "retreat-unit", n: Number(m[1]), side: /opponent/i.test(m[2]) ? "foe" : "self", zone: looseZoneWord(m[4]), ...looseFilter(m[3]) }, used: m[0].length })],
     [/^you retreat all the attaching cards/i, (m) => ({ step: { op: "clear-attach", all: true }, used: m[0].length })],
@@ -3036,7 +3036,7 @@ function consumeClause(text, full) {
     const variable = stat[4] === "X" ? looseX(full, sign, scaled) : null;
     if (stat[4] === "X" && !variable) return null;
     const who = /opponent/i.test(stat[1]) ? "foe" : (/this card|that character|^both/i.test(stat[1]) ? "self" : "self-other");
-    const step = { op: stat[2].toLowerCase() === "r" ? "range" : (stat[2].toLowerCase() === "lv" ? "level" : "power"), side: who === "foe" ? "foe-battle" : "self", ...looseFilter(stat[1]) };
+    const step = { op: stat[2].toLowerCase() === "r" ? "range" : (stat[2].toLowerCase() === "lv" ? "level" : "power"), side: who === "foe" ? "foe-battle" : who, ...looseFilter(stat[1]) };
     const placed = `${stat[1]}`.match(/\b(?:in|on)\s+(BASE|BATTLE|the field)\b/i);
     if (placed) {
       const word = placed[1].toLowerCase();
@@ -3164,7 +3164,11 @@ function whenLimits(chunk) {
   if (/by losing the fight or your opponent's effect/i.test(head)) out.downed = true;
   if (/enters void from retreat/i.test(head)) out.fromZone = "retreat";
   else if (/enters void from the field/i.test(head)) out.fromZone = "field";
-  else if (/enters void from battle/i.test(head)) out.fromZone = "battle";
+  else   if (/enters void from battle/i.test(head)) out.fromZone = "battle";
+  const foeLv = head.match(/opponent's character with Lv(\d+)\b(?!\s+or\b)/i);
+  if (foeLv) out.lvExact = Number(foeLv[1]);
+  const foeFeat = head.match(/opponent's character with [^,]*【([^】]+)】/i);
+  if (foeFeat) out.foeFeature = foeFeat[1];
   return out;
 }
 
@@ -3196,6 +3200,8 @@ function looseFromTrig(card, chunk, index, once) {
     downed: !!limits.downed,
     lvMin: limits.lvMin || 0,
     lvMax: limits.lvMax || 0,
+    lvExact: limits.lvExact || 0,
+    foeFeature: limits.foeFeature || "",
     zone: looseZone(card, chunk),
     once,
     key: `${card.card_no}:${index}`,
@@ -3277,6 +3283,7 @@ const ACTI_PATTERNS = [
   { re: /^You discard this card in HAND\. If you do, you move 1 of your set cards from BASE back to your HAND\.?$/i, build: () => ({ steps: [{ op: "discard-self", cost: true }, { op: "show-set", take: true }] }) },
   { re: /^You discard this card in HAND\. If you do, you move 1 of your (red|blue|green|yellow|orange|purple) characters with Lv(\d+) and 【([^】]+)】 or 【([^】]+)】 in their features from RETREAT back to your HAND\.?$/i, build: (m) => ({ steps: [{ op: "discard-self", cost: true }, { op: "to-hand", color: actiColor(m[1]), lvExact: Number(m[2]), featureAny: [m[3], m[4]] }] }) },
   { re: /^You discard this card in HAND\. If you do, you retreat 1 of your characters in BATTLE, 1 of your cards in BASE and 1 of your opponent's characters with Lv(\d+) or below in BATTLE\.?$/i, build: (m) => ({ steps: [{ op: "discard-self", cost: true }, { op: "retreat-unit", side: "self", zone: "battle", cost: true }, { op: "retreat-base", n: 1, cost: true }, { op: "retreat-unit", side: "foe", zone: "battle", lvMax: Number(m[1]), cost: true }] }) },
+  { re: /^You discard this card in HAND\. If you do, you retreat 1 of your characters in BATTLE, 1 of your characters in BASE and 1 of your opponent's characters with Lv(\d+) or below in BATTLE\.?$/i, build: (m) => ({ steps: [{ op: "discard-self", cost: true }, { op: "retreat-unit", side: "self", zone: "battle", cost: true }, { op: "retreat-unit", side: "self", zone: "base", cost: true }, { op: "retreat-unit", side: "foe", zone: "battle", lvMax: Number(m[1]), cost: true }] }) },
   { re: /^You discard 1 of your characters with 【([^】]+)】 in their features in HAND\. If you do, 1 of your opponent's characters (?:in|on) BATTLE gets Power-(\d+) (?:in )?this turn\.?$/i, build: (m) => ({ steps: [{ op: "discard-hand", feature: m[1], cost: true }, { op: "power", side: "foe-battle", amount: -Number(m[2]) }] }) },
   { re: /^You discard 1 of your cards in HAND\. If you do, 1 of your opponent's characters (?:in|on) BATTLE gets Power-(\d+) (?:in )?this turn\.?$/i, build: (m) => ({ steps: [{ op: "discard-hand", kind: "any", cost: true }, { op: "power", side: "foe-battle", amount: -Number(m[1]) }] }) },
   { re: /^You prune 1 of your characters with 【([^】]+)】 in their features in RETREAT\. If you do, 1 of your opponent's characters (?:in|on) BATTLE gets Power-(\d+) (?:in )?this turn\.?$/i, build: (m) => ({ steps: [{ op: "prune", side: "self", zone: "retreat", feature: m[1], cost: true }, { op: "power", side: "foe-battle", amount: -Number(m[2]) }] }) },
@@ -3632,7 +3639,7 @@ function refsForStep(job, step) {
   const context = stepContext(job);
   if (step.op === "discard-hand") return collectRefs(job.owner, "hand", filter, context);
   if (step.op === "buff" || step.op === "gain-from-allies" || step.op === "range-set") return collectRefs(job.owner, step.zone || "battle", step.op === "gain-from-allies" ? { kind: "character" } : filter, context);
-  if (step.op === "level") return collectRefs(step.side === "self" ? job.owner : 1 - job.owner, step.zone || "battle", filter, context);
+  if (step.op === "level") return collectRefs(step.side === "self" || step.side === "self-other" ? job.owner : 1 - job.owner, step.zone || "battle", filter, context);
   if (step.op === "to-bottom" || step.op === "show-set") return collectRefs(job.owner, step.op === "show-set" ? "base" : "retreat", step.op === "show-set" ? { kind: "set" } : filter, context);
   if (step.op === "power" || step.op === "range") {
     const who = step.side === "self" || step.side === "self-other" ? job.owner : 1 - job.owner;
@@ -4402,7 +4409,28 @@ function takeHandCard(job) {
   return player.hand.splice(index, 1)[0];
 }
 
+function focusFieldUnit(job) {
+  const id = job.context?.focusId;
+  const who = job.context?.focusOwner;
+  if (!id || !Number.isInteger(who)) return null;
+  const player = duel.players[who];
+  let hit = null;
+  const consider = (unit, key, index) => {
+    if (!unit || unit.faceDown || unit.id !== id) return;
+    if (!hit || (unit.entered || 0) >= (hit.unit.entered || 0)) hit = { key, index, unit };
+  };
+  BATTLE_KEYS.forEach((key) => consider(player[key], key));
+  player.base.forEach((unit, index) => consider(unit, "base", index));
+  if (!hit) return null;
+  return {
+    unit: hit.unit,
+    ref: { id: hit.unit.id, playerIndex: who, area: hit.key === "base" ? "base" : "battle", key: hit.key, index: hit.index, uid: hit.unit.uid },
+  };
+}
+
 function runDiscardSelf(job) {
+  const step = job.script.steps[job.step];
+  if (step?.optional && !job.accepted) return askFx(job, [], "confirm");
   const id = takeHandCard(job);
   if (!id) return "fail";
   duel.players[job.owner].retreat.push(id);
@@ -5397,6 +5425,18 @@ function runStep(job, step) {
   if (step.op === "retreat-base") return runRetreatBase(job, step);
   if (step.op === "attach-retreat") return runAttachRetreat(job, step);
   if (step.op === "attach-self") return runAttachSelf(job, step);
+  if (step.op === "retreat-unit" && step.focus) {
+    const focused = focusFieldUnit(job);
+    if (focused) {
+      if (immuneAgainst(focused.unit)) {
+        duelLog(dt("fxNone"));
+        return "ok";
+      }
+      applyRef(job, step, focused.ref);
+      markOnce(job);
+      return "ok";
+    }
+  }
   if (step.op === "retreat-unit" && step.frontOnly && findByUid(job.uid)?.key !== "van") return "ok";
   if (step.op === "power" && step.side === "self") {
     if (job.asAttach) return "ok";
@@ -5683,13 +5723,15 @@ function queueWatch(when, focusId, actor, cause) {
       if (script.once && place.unit?.trigUsed?.[script.key] === duel.serial) return;
       if (script.lvMin && cardLevel(cardById.get(focusId)) < script.lvMin) return;
       if (script.lvMax && cardLevel(cardById.get(focusId)) > script.lvMax) return;
+      if (script.lvExact && cardLevel(cardById.get(focusId)) !== script.lvExact) return;
+      if (script.foeFeature && !(cardById.get(focusId)?.feature || "").toLowerCase().includes(script.foeFeature.toLowerCase())) return;
       if (script.looseGate && !looseGateOk(script, place.owner, place.unit)) return;
       let nonce = 0;
       if (when === "self-void" || when === "ally-void") {
         duel.fxSeq = (duel.fxSeq || 0) + 1;
         nonce = duel.fxSeq;
       }
-      pushFx({ script, owner: place.owner, uid: place.uid, handIndex: place.handIndex, context: { enteredLv: cardLevel(cardById.get(focusId)), focusId }, step: 0, nonce });
+      pushFx({ script, owner: place.owner, uid: place.uid, handIndex: place.handIndex, context: { enteredLv: cardLevel(cardById.get(focusId)), focusId, focusOwner: actor }, step: 0, nonce });
     });
   };
   eachCarrier((place) => {
