@@ -1952,7 +1952,10 @@ const DUEL_TEXT = {
   fxAttach: { zh: "{card}：附着到 {target}。", tw: "{card}：附著到 {target}。", en: "{card}: attach to {target}." },
   fxRange: { zh: "{card}：{target} 攻击距离 {n}。", tw: "{card}：{target} 攻擊距離 {n}。", en: "{card}: {target} range {n}." },
   fxToHand: { zh: "{card}：{target} 回到手牌。", tw: "{card}：{target} 回到手牌。", en: "{card}: {target} returns to hand." },
-  fxUnique: { zh: "唯一：你的场上已经有同名角色，{card} 不能再放上场。", tw: "唯一：你的場上已經有同名角色，{card} 不能再放上場。", en: "UNIQUE: {card} cannot enter. Your field already has that name." },
+  fxEither: { zh: "选择 {card} 的其中一项。这不是号召。", tw: "選擇 {card} 的其中一項。這不是號召。", en: "Choose one effect for {card}. This is not a call." },
+  fxEitherPrune: { zh: "把{zone}里特征含【{feature}】的角色全部裁进虚空", tw: "把{zone}裡特徵含【{feature}】的角色全部裁進虛空", en: "Prune all 【{feature}】 in {zone}" },
+  fxEitherShift: { zh: "把{from}里特征含【{feature}】的角色全部放进{to}", tw: "把{from}裡特徵含【{feature}】的角色全部放進{to}", en: "Move all 【{feature}】 from {from} to {to}" },
+  fxShift: { zh: "{card}：{n} 张从{from}放到{to}。", tw: "{card}：{n} 張從{from}放到{to}。", en: "{card}: move {n} from {from} to {to}." },
   fxAck: { zh: "知道了", tw: "知道了", en: "OK" },
   fxNoCall: { zh: "{card} 现在不能号召。", tw: "{card} 現在不能號召。", en: "{card} cannot be called right now." },
   airAsk: { zh: "这张有空袭。要打这个角色，还是把这个位置当破绽？", tw: "這張有空襲。要打這個角色，還是把這個位置當破綻？", en: "This card has Air Strike. Fight the character, or treat the zone as a weakness?" },
@@ -2968,6 +2971,7 @@ function consumeClause(text, full) {
     [/^you remove this card from the field to your (BATTLE|BASE)/i, (m) => ({ step: { op: "detach-self", to: looseZoneWord(m[1]) }, used: m[0].length })],
     [/^that character gets the ability 【([^】]+)】/i, (m) => ({ step: { op: "grant", name: m[1], onHost: true }, used: m[0].length })],
     [/^you prune all (.*?) (?:in|on) (BATTLE|BASE|HAND|RETREAT|VOID|the field|both field)/i, (m) => ({ step: { op: "prune-all", attaching: /attach/i.test(m[1]), side: /opponent/i.test(m[1]) ? "foe" : (/both/i.test(m[2]) ? "both" : "self"), zone: looseZoneWord(m[2]), ...looseFilter(m[1]) }, used: m[0].length })],
+    [/^you place all (.*?) from (RETREAT|VOID|HAND) (?:back )?(?:in|on)?to (?:your opponent's |your )?(RETREAT|VOID|HAND)/i, (m) => ({ step: { op: "shift-all", side: /opponent/i.test(m[1]) ? "foe" : "self", from: looseZoneWord(m[2]), to: looseZoneWord(m[3]), ...looseFilter(m[1]) }, used: m[0].length })],
     [/^you prune (\d+) of (your opponent's|your) (.*?) (?:in|on) (BATTLE|BASE|HAND|RETREAT|VOID|the field)/i, (m) => {
       const many = Number(m[1]) > 1 && !/opponent/i.test(m[2]) && looseZoneWord(m[4]) === "retreat";
       return { step: { op: many ? "prune-many" : "prune", n: Number(m[1]), side: /opponent/i.test(m[2]) ? "foe" : "self", zone: looseZoneWord(m[4]), ...looseFilter(m[3]), savePower: /pruned/i.test(full) }, used: m[0].length };
@@ -3111,7 +3115,8 @@ function looseParse(raw) {
       continue;
     }
     if (/^or\s+/i.test(text)) {
-      const altText = `you ${text.replace(/^or\s+/i, "")}`;
+      let altText = text.replace(/^or\s+/i, "");
+      if (!/^you\b/i.test(altText)) altText = `you ${altText}`;
       const alt = consumeClause(altText, looseText(raw));
       if (alt?.step && !alt.step.unsupported && steps.length) {
         const first = steps.pop();
@@ -5006,7 +5011,8 @@ function runPruneAll(job, step) {
     duelLog(dt("fxPrune", { card: fxNo(job), target: "all" }));
     return "ok";
   }
-  looseRefs(job, step).forEach((ref) => {
+  const moved = [];
+  looseRefs(job, step).filter((ref) => ref.uid).forEach((ref) => {
     const found = findByUid(ref.uid);
     if (!found?.unit) return;
     const id = found.unit.id;
@@ -5015,8 +5021,65 @@ function runPruneAll(job, step) {
     else found.player[found.key] = null;
     found.player.void.push(id);
     watchVoid(id, found.playerIndex, found.area, job);
+    moved.push(id);
+  });
+  looseRefs(job, step).filter((ref) => !ref.uid).sort((a, b) => b.index - a.index).forEach((ref) => {
+    removeRef(ref);
+    watchVoid(ref.id, ref.playerIndex, ref.area, job);
+    moved.push(ref.id);
   });
   markOnce(job);
+  if (!moved.length) duelLog(dt("fxNone"));
+  else moved.forEach((id) => duelLog(dt("fxPrune", { card: fxNo(job), target: idNo(id) })));
+  return "ok";
+}
+
+function pileZoneName(zone) {
+  if (zone === "void") return dt("zoneVoid");
+  if (zone === "retreat") return dt("zoneRetreat");
+  if (zone === "hand") return dt("zoneHand");
+  if (zone === "base") return dt("zoneBase");
+  return zone || "";
+}
+
+function eitherLabel(step) {
+  const feature = step.feature || step.featureAny?.join("/") || "";
+  if (step.op === "prune-all") return dt("fxEitherPrune", { feature, zone: pileZoneName(step.zone) });
+  if (step.op === "shift-all") return dt("fxEitherShift", { feature, from: pileZoneName(step.from), to: pileZoneName(step.to) });
+  return feature || step.op;
+}
+
+function runEither(job, step) {
+  if (!Number.isInteger(job.eitherAt)) {
+    duel.pending = {
+      type: "effect",
+      options: (step.choices || []).map((choice, index) => ({ eitherAt: index, label: eitherLabel(choice) })),
+      cardId: job.script.cardId,
+      text: dt("fxEither", { card: cardLabel(cardById.get(job.script.cardId)) }),
+    };
+    return "wait";
+  }
+  const chosen = step.choices?.[job.eitherAt];
+  job.eitherAt = null;
+  if (!chosen) return "ok";
+  return runStep(job, chosen);
+}
+
+function runShiftAll(job, step) {
+  const player = duel.players[step.side === "foe" ? 1 - job.owner : job.owner];
+  const from = player?.[step.from];
+  const to = player?.[step.to];
+  if (!from || !to || step.from === step.to) return "ok";
+  const moving = [];
+  for (let index = from.length - 1; index >= 0; index -= 1) {
+    const id = from[index];
+    if (!cardOk(cardById.get(id), null, filterOf(step), job.context)) continue;
+    from.splice(index, 1);
+    moving.push(id);
+  }
+  moving.reverse().forEach((id) => to.push(id));
+  markOnce(job);
+  duelLog(dt("fxShift", { card: fxNo(job), n: moving.length, from: pileZoneName(step.from), to: pileZoneName(step.to) }));
   return "ok";
 }
 
@@ -5299,6 +5362,8 @@ function runStep(job, step) {
   if (step.op === "reorder") return runReorder(job, step);
   if (step.op === "prune-self") return runPruneSelf(job, step);
   if (step.op === "prune-all") return runPruneAll(job, step);
+  if (step.op === "either") return runEither(job, step);
+  if (step.op === "shift-all") return runShiftAll(job, step);
   if (step.op === "retreat-all") return runRetreatAll(job, step);
   if (step.op === "mill-bottom") return runMillBottom(job, step);
   if (step.op === "self-top" || step.op === "self-bottom") return runSelfDeck(job, step);
@@ -5671,6 +5736,11 @@ function pickFx(index) {
   }
   if (choice.confirm) {
     job.accepted = true;
+    pumpFx();
+    return;
+  }
+  if (Number.isInteger(choice.eitherAt)) {
+    job.eitherAt = choice.eitherAt;
     pumpFx();
     return;
   }
