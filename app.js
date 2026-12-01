@@ -6708,6 +6708,54 @@ function queueBot() {
   }, 420);
 }
 
+function actionRemains() {
+  const player = me();
+  if (!player || duel.pending) return true;
+  if (!duel.deployed && player.base.length < 6 && player.hand.length) return true;
+  if (duel.calls < callLimit()) {
+    const battleRoom = BATTLE_KEYS.some((key) => !player[key]);
+    const baseRoom = player.base.length < 6;
+    const callable = player.hand.some((id) => {
+      const card = cardById.get(id);
+      if (!card || isRushCard(card) || handBlocked(id) || nameBlocked(duel.turn, card)) return false;
+      return handLevel(id) >= 1 && (battleRoom || baseRoom);
+    });
+    if (callable) return true;
+  }
+  if (BATTLE_KEYS.some((key) => canMove(player[key]))) return true;
+  if (player.base.some((unit) => canMove(unit))) return true;
+  if (player.hand.some((_, index) => actiOptionsFor({ hand: index }).length)) return true;
+  if (BATTLE_KEYS.some((key) => player[key] && actiOptionsFor({ area: "battle", key }).length)) return true;
+  if (player.base.some((unit, index) => unit && !unit.faceDown && actiOptionsFor({ area: "base", key: "base", index }).length)) return true;
+  return false;
+}
+
+function nudgePhase() {
+  if (!duel || duel.winner !== null || duel.fx?.length || duel.pending) return false;
+  if (duel.mode === "bot" && botReadyPlayer() === 1) return false;
+  if (duel.phase === "handoff" && duel.mode === "bot") {
+    acceptHandoff();
+    return true;
+  }
+  if (duel.phase === "action" && !actionRemains()) {
+    startBattle();
+    return true;
+  }
+  if (duel.phase === "battle" && !duel.arranged && !duel.arranging && !BATTLE_KEYS.some((key) => me()[key])) {
+    duel.arranged = true;
+    duel.battleQueue = attackersInOrder();
+    duel.battleAt = 0;
+    advanceBattle();
+    return true;
+  }
+  return false;
+}
+
+function settleFlow() {
+  let guard = 0;
+  while (guard < 8 && nudgePhase()) guard += 1;
+}
+
 function renderDuel() {
   const root = $("duel-view");
   if (!root) return;
@@ -6728,6 +6776,7 @@ function renderDuel() {
     </div></div>`;
     return;
   }
+  settleFlow();
   noteDuelResult();
   const bottom = duel.mode === "bot" ? 0 : actingIndex();
   const top = 1 - bottom;

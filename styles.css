@@ -1081,6 +1081,60 @@ body.is-dueling #duel-view { flex: 1; min-height: 0; height: auto; display: flex
 .cpu-preset p { grid-column: 1 / -1; margin: 0; font-size: 0.78rem; color: #e2e8f0; }
 .duel-cpu { margin: 0; color: #e2e8f0; font-size: 0.78rem; }
 .duel-modes { display: flex; flex-wrap: wrap; gap: 0.45rem; justify-content: center; }
+@media (max-width: 800px) {
+  body.is-dueling .duel-mat { flex-direction: column; }
+  body.is-dueling .mat-brand { display: none; }
+  body.is-dueling .duel-board { width: 100%; padding-inline: 0.15rem; }
+  body.is-dueling .duel-side {
+    width: 100%;
+    flex: none;
+    gap: 0.28rem;
+    padding: 0.35rem 0.4rem calc(0.45rem + env(safe-area-inset-bottom));
+    box-shadow: none;
+    border-top: 1px solid rgba(248, 113, 113, 0.35);
+  }
+  body.is-dueling .duel-langs,
+  body.is-dueling .duel-mode,
+  body.is-dueling .duel-cpu { display: none; }
+  body.is-dueling .duel-logline { max-height: 2.5rem; overflow: hidden; }
+  body.is-dueling .duel-dock { flex-direction: row; flex-wrap: wrap; }
+  body.is-dueling .duel-dock .ghost-btn,
+  body.is-dueling .duel-dock .primary-btn {
+    width: auto;
+    flex: 1 1 30%;
+    min-height: 2.5rem;
+  }
+  body.is-dueling .duel-side-foot { flex-direction: row; }
+  body.is-dueling .duel-side-foot .ghost-btn { min-height: 2.4rem; }
+  body.is-dueling .field { width: 100%; }
+  body.is-dueling .mat-grid {
+    grid-template-columns: 2.7rem minmax(0, 1fr) 2.7rem;
+    gap: 0.1rem 0.16rem;
+    padding: 0.18rem;
+  }
+  body.is-dueling .field-slot,
+  body.is-dueling .hand-fan .duel-back,
+  body.is-dueling .hand-fan .duel-card { width: 2.45rem; }
+  body.is-dueling .field.is-near .battle-stack .field-slot { width: 2.6rem; }
+  body.is-dueling .field.is-near .hand-fan { height: 3.8rem; }
+  body.is-dueling .field.is-near .hand-fan .duel-card { width: 2.8rem; }
+  body.is-dueling .field.is-far .field-slot,
+  body.is-dueling .field.is-far .hand-fan .duel-back,
+  body.is-dueling .field.is-far .banner { width: 1.55rem; }
+  body.is-dueling .field.is-far .hand-fan { height: 1.55rem; }
+  body.is-dueling .banner { width: 2.35rem; }
+  body.is-dueling .duel-base .field-slot { width: 1.95rem; }
+  body.is-dueling .field.is-far .duel-base .field-slot { width: 1.35rem; }
+  body.is-dueling .hand-fan { height: 4.3rem; padding: 0 0.15rem; }
+  body.is-dueling .hand-fan .duel-card,
+  body.is-dueling .hand-fan .duel-back { margin: 0 -0.35rem; }
+  body.is-dueling .phase-track { flex-wrap: wrap; justify-content: center; }
+  body.is-dueling .phase-track span { font-size: 0.56rem; padding: 0.05rem 0.26rem; }
+  body.is-dueling .lp-row { padding: 0 0.3rem; font-size: 0.82rem; }
+  body.is-dueling .duel-mat.is-menu { overflow: auto; }
+  body.is-dueling .duel-menu { width: 100%; padding: 0.55rem; }
+  body.is-dueling .duel-mat.is-menu .duel-menu h2 { font-size: 1.35rem; letter-spacing: 0.06em; }
+}
 .duel-stats {
   width: min(36rem, 94%);
   text-align: left;
