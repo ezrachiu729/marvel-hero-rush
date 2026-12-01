@@ -1858,7 +1858,30 @@ const DUEL_TEXT = {
   builtLog: { zh: "玩家 1 使用组卡牌组。", tw: "玩家 1 使用組卡牌組。", en: "Player 1 is using a built deck." },
   deckOut: { zh: "{name} 胜：对手牌组为 0。", tw: "{name} 勝：對手牌組為 0。", en: "{name} wins: the opponent's deck is empty." },
   mulligan1: { zh: "玩家 1 调整完。请交给玩家 2。", tw: "玩家 1 調整完。請交給玩家 2。", en: "Player 1 is done. Pass to Player 2." },
-  mulligan2: { zh: "玩家 2 调整完。请交给玩家 1 开始回合。", tw: "玩家 2 調整完。請交給玩家 1 開始回合。", en: "Player 2 is done. Pass to Player 1 to start the turn." },
+  mulligan2: { zh: "玩家 2 调整完。请交给{name}开始回合。", tw: "玩家 2 調整完。請交給{name}開始回合。", en: "Player 2 is done. Pass to {name} to start the turn." },
+  orderTitle: { zh: "决定先后攻", tw: "決定先後攻", en: "Choose turn order" },
+  orderMethod: { zh: "用猜拳，或各选一个数字。赢的人，或数字较大的人，可以选择先攻或后攻。打和就再来，直到分出胜负。", tw: "用猜拳，或各選一個數字。贏的人，或數字較大的人，可以選擇先攻或後攻。打和就再來，直到分出勝負。", en: "Use rock-paper-scissors, or each pick a number. The winner, or the higher number, chooses to go first or second. A tie is played again until someone wins." },
+  orderRps: { zh: "猜拳", tw: "猜拳", en: "Rock-paper-scissors" },
+  orderNum: { zh: "数字", tw: "數字", en: "Number" },
+  orderRock: { zh: "石头", tw: "石頭", en: "Rock" },
+  orderScissors: { zh: "剪刀", tw: "剪刀", en: "Scissors" },
+  orderPaper: { zh: "布", tw: "布", en: "Paper" },
+  orderPickRps: { zh: "{name}，出石头、剪刀或布。对方暂时看不到。", tw: "{name}，出石頭、剪刀或布。對方暫時看不到。", en: "{name}, choose rock, scissors, or paper. The other side cannot see it yet." },
+  orderPickNum: { zh: "{name}，选一个 1 到 10 的数字。数字较大的赢。对方暂时看不到。", tw: "{name}，選一個 1 到 10 的數字。數字較大的贏。對方暫時看不到。", en: "{name}, pick a number from 1 to 10. The higher number wins. The other side cannot see it yet." },
+  orderPass: { zh: "请交给{name}。不要看刚才选的。", tw: "請交給{name}。不要看剛才選的。", en: "Pass to {name}. Do not look at the last choice." },
+  orderRevealRps: { zh: "{a} 出{aPick}，{b} 出{bPick}。", tw: "{a} 出{aPick}，{b} 出{bPick}。", en: "{a} played {aPick}. {b} played {bPick}." },
+  orderRevealNum: { zh: "{a} 选 {aPick}，{b} 选 {bPick}。", tw: "{a} 選 {aPick}，{b} 選 {bPick}。", en: "{a} picked {aPick}. {b} picked {bPick}." },
+  orderTie: { zh: "打和，再来一次。", tw: "打和，再來一次。", en: "Tie. Play again." },
+  orderWin: { zh: "{name} 赢了，请选择先攻或后攻。", tw: "{name} 贏了，請選擇先攻或後攻。", en: "{name} won. Choose to go first or second." },
+  orderAgain: { zh: "再来一次", tw: "再來一次", en: "Play again" },
+  orderFirst: { zh: "先攻", tw: "先攻", en: "Go first" },
+  orderSecond: { zh: "后攻", tw: "後攻", en: "Go second" },
+  orderBotChose: { zh: "{name} 选择{side}。", tw: "{name} 選擇{side}。", en: "{name} chooses to {side}." },
+  orderContinue: { zh: "开始调整手牌", tw: "開始調整手牌", en: "Start mulligan" },
+  orderGo: { zh: "{name} 先攻。", tw: "{name} 先攻。", en: "{name} goes first." },
+  pileVoid: { zh: "{name} 的虚空（{n}）", tw: "{name} 的虛空（{n}）", en: "{name}'s VOID ({n})" },
+  pileRetreat: { zh: "{name} 的撤退区（{n}）", tw: "{name} 的撤退區（{n}）", en: "{name}'s RETREAT ({n})" },
+  pileEmpty: { zh: "这里没有卡。", tw: "這裡沒有卡。", en: "There are no cards here." },
   drew: { zh: "{name} 抽 {n} 张。", tw: "{name} 抽 {n} 張。", en: "{name} draws {n}." },
   baseFull: { zh: "基地已满。", tw: "基地已滿。", en: "BASE is full." },
   occupied: { zh: "这个位置已经有卡。", tw: "這個位置已經有卡。", en: "That zone is occupied." },
@@ -6024,7 +6047,8 @@ function startDuel(source, mode) {
     uid: 0, serial: 1,
     players: [makeDuelPlayer("玩家 1", player ? player.ids : trial, player ? player.impact : null), makeDuelPlayer(versusBot ? "CPU" : "玩家 2", cpu ? cpu.ids : trialCharacterIds(), cpu ? cpu.impact : null)],
     cpuDeck: cpu ? cpu.name : "",
-    turn: 0, phase: "mulligan", mulligan: 0, mulliganPick: [],
+    turn: 0, phase: "order", mulligan: 0, mulliganPick: [],
+    order: { method: "", picks: [null, null], seat: 0, reveal: false, pass: false },
     calls: 0, deployed: false, arranged: false, arranging: false,
     opening: true, battleQueue: [], battleAt: 0, pending: null, winner: null, fx: [], fxAfter: null, strike: null, wingChosen: false,
     handoffNext: "",
@@ -6094,8 +6118,106 @@ function finishMulligan() {
     duelLog(dt("mulligan1"));
   } else {
     duel.handoffNext = "turn";
-    duelLog(dt("mulligan2"));
+    duelLog(dt("mulligan2", { name: playerName(duel.turn) }));
   }
+}
+
+function rollOrder(method) {
+  if (method === "num") return 1 + Math.floor(Math.random() * 10);
+  return ["rock", "scissors", "paper"][Math.floor(Math.random() * 3)];
+}
+
+function orderPickLabel(method, value) {
+  if (method === "num") return String(value);
+  return dt(value === "rock" ? "orderRock" : value === "scissors" ? "orderScissors" : "orderPaper");
+}
+
+function chooseOrderMethod(method) {
+  duel.order = { method, picks: [null, null], seat: 0, reveal: false, pass: false, passChoose: false };
+  if (duel.mode === "bot") duel.order.picks[1] = rollOrder(method);
+}
+
+function orderPick(value) {
+  const order = duel.order;
+  if (!order || order.reveal || order.pass) return;
+  order.picks[order.seat] = order.method === "num" ? Number(value) : value;
+  if (duel.mode === "pvp" && order.seat === 0) {
+    order.seat = 1;
+    order.pass = true;
+    return;
+  }
+  revealOrder();
+}
+
+function revealOrder() {
+  const order = duel.order;
+  order.reveal = true;
+  order.pass = false;
+  const [a, b] = order.picks;
+  if (order.method === "num") order.winner = a === b ? null : (a > b ? 0 : 1);
+  else {
+    const beat = { rock: "scissors", scissors: "paper", paper: "rock" };
+    order.winner = a === b ? null : (beat[a] === b ? 0 : 1);
+  }
+  if (order.winner === 1 && duel.mode === "bot") order.botFirst = Math.random() < 0.5;
+  if (order.winner === 0 && duel.mode === "pvp") order.passChoose = true;
+}
+
+function orderRetry() {
+  const method = duel.order.method;
+  chooseOrderMethod(method);
+  if (duel.mode === "pvp") {
+    duel.order.seat = 0;
+    duel.order.pass = true;
+  }
+}
+
+function chooseOrderSeat(which) {
+  const winner = duel.order.winner;
+  duel.turn = which === "first" ? winner : 1 - winner;
+  duel.order = null;
+  duel.phase = "mulligan";
+  duel.mulligan = 0;
+  duel.mulliganPick = [];
+  duel.opening = true;
+  duel.serial = 1;
+  duel.handoffNext = "";
+  duelLog(dt("orderGo", { name: playerName(duel.turn) }));
+}
+
+function orderMarkup() {
+  if (duel.phase !== "order" || !duel.order) return "";
+  const order = duel.order;
+  if (!order.method) {
+    return `<div class="duel-cover"><p>${escapeHtml(dt("orderTitle"))}</p><p>${escapeHtml(dt("orderMethod"))}</p><div class="order-row"><button type="button" class="primary-btn" data-order-method="rps">${escapeHtml(dt("orderRps"))}</button><button type="button" class="primary-btn" data-order-method="num">${escapeHtml(dt("orderNum"))}</button></div></div>`;
+  }
+  if (order.pass) {
+    return `<div class="duel-cover"><p>${escapeHtml(dt("orderPass", { name: playerName(order.seat) }))}</p><button type="button" class="primary-btn" data-order-ready="1">${escapeHtml(dt("ready"))}</button></div>`;
+  }
+  if (order.reveal) {
+    const line = dt(order.method === "num" ? "orderRevealNum" : "orderRevealRps", {
+      a: playerName(0),
+      b: playerName(1),
+      aPick: orderPickLabel(order.method, order.picks[0]),
+      bPick: orderPickLabel(order.method, order.picks[1]),
+    });
+    if (order.winner == null) {
+      return `<div class="duel-cover"><p>${escapeHtml(line)}</p><p>${escapeHtml(dt("orderTie"))}</p><button type="button" class="primary-btn" data-order-again="1">${escapeHtml(dt("orderAgain"))}</button></div>`;
+    }
+    if (order.passChoose) {
+      return `<div class="duel-cover"><p>${escapeHtml(dt("orderPass", { name: playerName(order.winner) }))}</p><button type="button" class="primary-btn" data-order-ready="choose">${escapeHtml(dt("ready"))}</button></div>`;
+    }
+    if (duel.mode === "bot" && order.winner === 1) {
+      const side = order.botFirst ? dt("orderFirst") : dt("orderSecond");
+      return `<div class="duel-cover"><p>${escapeHtml(line)}</p><p>${escapeHtml(dt("orderBotChose", { name: playerName(1), side }))}</p><button type="button" class="primary-btn" data-order-seat="${order.botFirst ? "first" : "second"}">${escapeHtml(dt("orderContinue"))}</button></div>`;
+    }
+    return `<div class="duel-cover"><p>${escapeHtml(line)}</p><p>${escapeHtml(dt("orderWin", { name: playerName(order.winner) }))}</p><div class="order-row"><button type="button" class="primary-btn" data-order-seat="first">${escapeHtml(dt("orderFirst"))}</button><button type="button" class="primary-btn" data-order-seat="second">${escapeHtml(dt("orderSecond"))}</button></div></div>`;
+  }
+  const hint = dt(order.method === "num" ? "orderPickNum" : "orderPickRps", { name: playerName(order.seat) });
+  const buttons = order.method === "num"
+    ? Array.from({ length: 10 }, (_, index) => `<button type="button" class="primary-btn" data-order-pick="${index + 1}">${index + 1}</button>`).join("")
+    : ["rock", "scissors", "paper"].map((id) => `<button type="button" class="primary-btn" data-order-pick="${id}">${escapeHtml(dt(id === "rock" ? "orderRock" : id === "scissors" ? "orderScissors" : "orderPaper"))}</button>`).join("");
+  return `<div class="duel-cover"><p>${escapeHtml(hint)}</p><div class="${order.method === "num" ? "order-grid" : "order-row"}">${buttons}</div></div>`;
 }
 
 function beginTurn() {
@@ -6951,7 +7073,7 @@ function actingIndex() {
 }
 
 function phaseName() {
-  return { mulligan: "調整手牌", handoff: "交換", action: "行動", battle: "戰鬥", counter: "應對", discard: "捨牌", over: "結束" }[duel.phase] || "";
+  return { mulligan: "調整手牌", handoff: "交換", order: "先後", action: "行動", battle: "戰鬥", counter: "應對", discard: "捨牌", over: "結束" }[duel.phase] || "";
 }
 
 function picked(pick) {
@@ -7125,13 +7247,31 @@ function handMarkup(player, mode) {
   }).join("")}</div>`;
 }
 
-function bannerMarkup(count, label, kind, topId) {
+function bannerMarkup(count, label, kind, topId, pile) {
   const card = topId ? cardById.get(topId) : null;
   const src = card ? artSrc(card) : "";
   const face = src
     ? `<img src="${escapeHtml(src)}" alt="">`
     : (kind === "deck" || kind === "rush" ? `<span class="pile-back" aria-hidden="true"></span>` : "");
-  return `<div class="banner is-${kind}">${face}<b>${count}</b><small>${label}</small></div>`;
+  const open = pile && duel.viewPile === pile ? " is-open" : "";
+  if (!pile) return `<div class="banner is-${kind}${open}">${face}<b>${count}</b><small>${label}</small></div>`;
+  return `<button type="button" class="banner is-${kind}${open}" data-duel-pile="${pile}">${face}<b>${count}</b><small>${label}</small></button>`;
+}
+
+function pileAskMarkup() {
+  if (!duel.viewPile || duel.pending || duel.phase === "order" || duel.phase === "handoff") return "";
+  const [indexText, zone] = duel.viewPile.split(":");
+  const player = duel.players[Number(indexText)];
+  if (!player || (zone !== "void" && zone !== "retreat")) return "";
+  const ids = player[zone].slice().reverse();
+  const title = dt(zone === "void" ? "pileVoid" : "pileRetreat", { name: playerName(Number(indexText)), n: ids.length });
+  const faces = ids.length
+    ? ids.map((id) => {
+      const card = cardById.get(id);
+      return `<div class="look-card">${askFace(card)}<span>${escapeHtml(card ? `${card.card_no} ${cardLabel(card)}` : id)}</span></div>`;
+    }).join("")
+    : `<p>${escapeHtml(dt("pileEmpty"))}</p>`;
+  return `<div class="duel-ask is-wide is-look"><p>${escapeHtml(title)}</p><div class="look-row">${faces}</div><div class="duel-ask-actions"><button type="button" class="primary-btn" data-duel-pile-close="1">${escapeHtml(dt("fxAck"))}</button></div></div>`;
 }
 
 function timeStrip(player) {
@@ -7153,8 +7293,8 @@ function fieldMarkup(playerIndex, near) {
   const back = battleMarkup(playerIndex, "rear");
   const time = timeStrip(player);
   const rush = bannerMarkup(player.impact.length, "RUSH", "rush");
-  const voidZone = bannerMarkup(player.void.length, "VOID", "void", player.void.at(-1));
-  const retreat = bannerMarkup(player.retreat.length, "RETREAT", "retreat", player.retreat.at(-1));
+  const voidZone = bannerMarkup(player.void.length, "VOID", "void", player.void.at(-1), `${playerIndex}:void`);
+  const retreat = bannerMarkup(player.retreat.length, "RETREAT", "retreat", player.retreat.at(-1), `${playerIndex}:retreat`);
   const deck = bannerMarkup(player.library.length, "DECK", "deck");
   const stack = near
     ? `<div class="battle-stack">${front}${wings}${back}</div>`
@@ -7163,7 +7303,7 @@ function fieldMarkup(playerIndex, near) {
     ? `<div class="grave-stack">${voidZone}${retreat}</div>`
     : `<div class="grave-stack">${retreat}${voidZone}</div>`;
   const playmat = `<div class="mat-grid"><div class="zone-time">${time}</div>${stack}<div class="zone-grave">${grave}</div><div class="zone-rush">${rush}</div>${baseMarkup(playerIndex)}<div class="zone-deck">${deck}</div></div>`;
-  const seeHand = !(duel.mode === "bot" && playerIndex === 1) && acting && duel.phase !== "handoff";
+  const seeHand = duel.phase !== "order" && !(duel.mode === "bot" && playerIndex === 1) && acting && duel.phase !== "handoff";
   const hand = handMarkup(player, seeHand ? (interactive ? "play" : "look") : "back");
   const body = near ? `${playmat}${hand}` : `${hand}${playmat}`;
   return `<section class="field ${near ? "is-near" : "is-far"}">${body}</section>`;
@@ -7216,7 +7356,7 @@ function botReadyPlayer() {
   if (duel.phase === "mulligan") return duel.mulligan;
   if (duel.phase === "handoff") {
     if (duel.handoffNext === "mulligan") return 1;
-    return duel.opening && duel.serial === 1 ? 0 : 1 - duel.turn;
+    return duel.opening && duel.serial === 1 ? duel.turn : 1 - duel.turn;
   }
   if (duel.phase === "counter") return duel.responder;
   if (duel.phase === "action" || duel.phase === "battle" || duel.phase === "discard") return duel.turn;
@@ -7481,12 +7621,14 @@ function renderDuel() {
   noteDuelResult();
   const bottom = duel.mode === "bot" ? 0 : actingIndex();
   const top = 1 - bottom;
-  const whoIndex = duel.handoffNext === "mulligan" ? 1 : (duel.opening ? 0 : 1 - duel.turn);
-  const cover = duel.phase === "handoff"
+  const whoIndex = duel.handoffNext === "mulligan" ? 1 : (duel.opening && duel.serial === 1 ? duel.turn : 1 - duel.turn);
+  const cover = duel.phase === "order"
+    ? orderMarkup()
+    : (duel.phase === "handoff"
     ? `<div class="duel-cover"><p>${escapeHtml(dt("handoff", { name: playerName(whoIndex) }))}</p><button type="button" class="primary-btn" data-duel-ready="1">${dt("ready")}</button></div>`
     : (duel.pending?.type === "counter-offer"
       ? `<div class="duel-cover"><p>${escapeHtml(dt("counterPass", { name: playerName(duel.responder) }))}</p><div class="duel-ask-actions"><button type="button" class="primary-btn" data-duel-counter="give">${dt("counterGive")}</button><button type="button" class="ghost-btn" data-duel-counter="skip">${dt("counterSkip")}</button></div></div>`
-      : "");
+      : ""));
   const win = duel.winner !== null ? `<b class="duel-win">${escapeHtml(dt("win", { name: playerName(duel.winner) }))}</b>` : "";
   const won = duel.winner !== null ? " is-won" : "";
   const brand = "MARVEL HERO RUSH".split("").map((ch) => `<span>${ch === " " ? "&nbsp;" : ch}</span>`).join("");
@@ -7497,6 +7639,7 @@ function renderDuel() {
       ${fieldMarkup(top, false)}
       <div class="table-mid">${phaseTrack()}</div>
       ${fieldMarkup(bottom, true)}
+      ${pileAskMarkup()}
       ${payAskMarkup()}
       ${baseAskMarkup()}
       ${moveAskMarkup()}
@@ -7592,6 +7735,27 @@ function onDuelClick(event) {
     return;
   }
   if (!duel) return;
+  if (button.dataset.duelPileClose != null) {
+    duel.viewPile = null;
+    renderDuel();
+    return;
+  }
+  if (button.dataset.duelPile != null && !duel.pending && duel.phase !== "order" && duel.phase !== "handoff") {
+    duel.viewPile = duel.viewPile === button.dataset.duelPile ? null : button.dataset.duelPile;
+    renderDuel();
+    return;
+  }
+  if (duel.phase === "order") {
+    const order = duel.order;
+    if (button.dataset.orderMethod) chooseOrderMethod(button.dataset.orderMethod);
+    else if (button.dataset.orderReady === "1" && order?.pass) order.pass = false;
+    else if (button.dataset.orderReady === "choose" && order?.passChoose) order.passChoose = false;
+    else if (button.dataset.orderPick != null && order && !order.reveal && !order.pass) orderPick(button.dataset.orderPick);
+    else if (button.dataset.orderAgain) orderRetry();
+    else if (button.dataset.orderSeat) chooseOrderSeat(button.dataset.orderSeat);
+    renderDuel();
+    return;
+  }
   if (duel.mode === "bot" && botReadyPlayer() === 1) return;
   if (duel.pending?.type === "counter-offer") {
     if (button.dataset.duelCounter === "give") duel.pending = null;
@@ -7778,7 +7942,7 @@ function dragCardId(source) {
 }
 
 function dragSourceFrom(target) {
-  if (!duel || duel.winner !== null || duel.pending?.type === "effect" || duel.pending?.type === "acti-pick" || duel.pending?.type === "wing-order" || duel.pending?.type === "air" || duel.phase === "handoff" || duel.phase === "mulligan" || duel.phase === "over" || duel.phase === "counter") return null;
+  if (!duel || duel.winner !== null || duel.pending?.type === "effect" || duel.pending?.type === "acti-pick" || duel.pending?.type === "wing-order" || duel.pending?.type === "air" || duel.phase === "handoff" || duel.phase === "mulligan" || duel.phase === "order" || duel.phase === "over" || duel.phase === "counter") return null;
   const hand = target.closest("[data-duel-hand]");
   if (hand && duel.phase === "action") return { kind: "hand", index: Number(hand.dataset.duelHand) };
   const base = target.closest(".field.is-near [data-duel-base]");

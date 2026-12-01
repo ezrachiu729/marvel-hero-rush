@@ -950,6 +950,8 @@ body.is-dueling #duel-view { flex: 1; min-height: 0; height: auto; display: flex
   box-shadow: inset 0 0 0 1px rgba(254, 226, 226, 0.45);
 }
 .banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+button.banner { border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; }
+button.banner:hover, button.banner.is-open { box-shadow: 0 0 0 2px #fbbf24, inset 0 0 0 1px rgba(254, 226, 226, 0.45); }
 .banner b { position: relative; color: #fde68a; font-size: 0.78rem; line-height: 1; background: rgba(0, 0, 0, 0.72); padding: 0.05rem 0.28rem; border-radius: 0.2rem; }
 .banner small { position: relative; writing-mode: horizontal-tb; font-size: 0.52rem; letter-spacing: 0.04em; color: #e2e8f0; background: rgba(0, 0, 0, 0.55); padding: 0.02rem 0.2rem; border-radius: 0.15rem; }
 .battle-stack { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; }
@@ -1227,6 +1229,10 @@ body.is-dueling #duel-view { flex: 1; min-height: 0; height: auto; display: flex
   to { opacity: 1; }
 }
 .duel-cover { position: absolute; inset: 0; margin: 0; background: rgba(2, 6, 16, 0.72); justify-content: center; }
+.order-row, .order-grid { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; }
+.order-row button { min-width: 6rem; }
+.order-grid { max-width: 18rem; }
+.order-grid button { width: 3rem; min-width: 0; }
 .primary-btn, .ghost-btn {
   border-radius: 0.55rem;
   padding: 0.45rem 0.9rem;
