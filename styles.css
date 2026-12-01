@@ -1448,14 +1448,38 @@ body.is-dueling #duel-view { flex: 1; min-height: 0; height: auto; display: flex
     right: 0;
     bottom: 0;
     z-index: 40;
+    display: flex !important;
+    flex-direction: column;
+    overflow: hidden;
     width: 100% !important;
-    height: min(42dvh, 22rem) !important;
-    max-height: 42dvh;
+    height: min(46dvh, 24rem) !important;
+    max-height: 46dvh;
     border-radius: 1rem 1rem 0 0;
     padding-bottom: env(safe-area-inset-bottom);
   }
+  #deck-stats {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 4.2rem;
+    overflow: auto;
+  }
+  #deck-panel .deck-actions {
+    flex: none;
+    display: flex;
+    gap: 0.35rem;
+    padding: 0.45rem;
+  }
+  #deck-panel .deck-actions > button {
+    width: auto;
+    flex: 1 1 0;
+    min-height: 2.75rem;
+    margin: 0 !important;
+    padding: 0.35rem 0.2rem;
+    font-size: 0.78rem;
+    line-height: 1.25;
+  }
   body:has(#deck-panel:not(.is-off)) #app-root > main {
-    padding-bottom: calc(min(42dvh, 22rem) + 0.75rem);
+    padding-bottom: calc(min(46dvh, 24rem) + 0.75rem);
   }
   #deck-list {
     min-height: 0;
