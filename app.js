@@ -995,6 +995,29 @@ function applyDeckStyle() {
   });
 }
 
+function apiUrl(path) {
+  const base = `${window.MHR_API || ""}`.replace(/\/$/, "");
+  return `${base}${path}`;
+}
+
+function apiFetch(path, options = {}) {
+  const headers = new Headers(options.headers || {});
+  let token = "";
+  try { token = localStorage.getItem("mhr_token") || ""; } catch (error) { token = ""; }
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  return fetch(apiUrl(path), { ...options, headers });
+}
+
+function rememberToken(token) {
+  try {
+    if (token) localStorage.setItem("mhr_token", token);
+  } catch (error) { /* this browser is not keeping the login */ }
+}
+
+function forgetToken() {
+  try { localStorage.removeItem("mhr_token"); } catch (error) { /* already signed out */ }
+}
+
 function saveCurrent() {
   if (!stateReady) return;
   if (!currentUser) {
@@ -1002,7 +1025,7 @@ function saveCurrent() {
     localStorage.setItem("mhr_card_lang", cardLang);
     return;
   }
-  fetch("/api/state", {
+  apiFetch("/api/state", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ deck, rush, saved: savedDecks, cardLang, cardSize, deckStyle, ownedOnly }),
@@ -1011,7 +1034,7 @@ function saveCurrent() {
 
 function saveOwned() {
   if (!currentUser) return;
-  fetch("/api/collection", {
+  apiFetch("/api/collection", {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ owned }),
@@ -1051,10 +1074,11 @@ function rememberLocalBackup() {
 
 async function loadAccount() {
   const [stateRes, ownRes] = await Promise.all([
-    fetch("/api/state", { cache: "no-store" }),
-    fetch("/api/collection", { cache: "no-store" }),
+    apiFetch("/api/state", { cache: "no-store" }),
+    apiFetch("/api/collection", { cache: "no-store" }),
   ]);
   if (stateRes.status === 401 || ownRes.status === 401) {
+    forgetToken();
     currentUser = null;
     updateSessionButtons();
     return;
@@ -1532,7 +1556,7 @@ function paintShare() {
 }
 
 async function renderShare() {
-  const response = await fetch("/api/shared", { cache: "no-store" });
+  const response = await apiFetch("/api/shared", { cache: "no-store" });
   if (!response.ok) {
     sharedDecks = [];
     $("share-view").innerHTML = `<p class="on-page-note is-error text-sm p-4">${escapeHtml(t("share.fail"))}</p>`;
@@ -1604,7 +1628,7 @@ async function submitListing(event) {
     $("shop-form-msg").textContent = t("shop.missingCard");
     return;
   }
-  const response = await fetch("/api/shop", {
+  const response = await apiFetch("/api/shop", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -1631,7 +1655,7 @@ function openBuy(id) {
 
 async function confirmBuy() {
   $("buy-msg").textContent = "";
-  const response = await fetch("/api/checkout", {
+  const response = await apiFetch("/api/checkout", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -1649,7 +1673,7 @@ async function confirmBuy() {
 }
 
 async function confirmPaid(sessionId) {
-  const response = await fetch("/api/checkout/confirm", {
+  const response = await apiFetch("/api/checkout/confirm", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ sessionId }),
@@ -1672,7 +1696,7 @@ function setAuthMode(mode) {
 async function submitAuth(event) {
   event.preventDefault();
   $("auth-msg").textContent = "";
-  const response = await fetch(authMode === "register" ? "/api/auth/register" : "/api/auth/login", {
+  const response = await apiFetch(authMode === "register" ? "/api/auth/register" : "/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ username: $("auth-user").value.trim(), password: $("auth-pass").value }),
@@ -1683,6 +1707,7 @@ async function submitAuth(event) {
     return;
   }
   currentUser = data.user;
+  rememberToken(data.token);
   stripeReady = !!data.stripe;
   const pending = pendingAction;
   const trialDeck = { ...deck };
@@ -7294,7 +7319,8 @@ function bindEvents() {
     if (!currentUser) requireLogin("own");
   });
   $("btn-logout").addEventListener("click", async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
+    await apiFetch("/api/auth/logout", { method: "POST" });
+    forgetToken();
     currentUser = null;
     savedDecks = {};
     loadGuest();
@@ -7424,7 +7450,7 @@ function bindEvents() {
     }
     const unlist = e.target.closest("[data-unlist]");
     if (unlist) {
-      fetch("/api/shop", {
+      apiFetch("/api/shop", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "delete", id: Number(unlist.dataset.unlist) }),
@@ -7465,7 +7491,7 @@ async function init() {
   bindEvents();
   let session = { user: null };
   try {
-    const me = await fetch("/api/auth/me", { cache: "no-store" });
+    const me = await apiFetch("/api/auth/me", { cache: "no-store" });
     if (me.ok) session = await me.json();
   } catch (e) {
     session = { user: null };
