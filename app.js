@@ -1407,7 +1407,10 @@ function applyScreen() {
   $("shown-unit").textContent = t("shown.unit");
   if (shop) renderShop();
   else if (share) renderShare();
-  else if (duelScreen) renderDuel();
+  else if (duelScreen) {
+    renderDuel();
+    if (!duel) loadSharedForDuel();
+  }
   else renderCards();
   updateCountLine();
 }
@@ -1765,9 +1768,11 @@ const DUEL_TEXT = {
   vsBot: { zh: "对战机器人", tw: "對戰機器人", en: "Duel a bot" },
   vsBotDeck: { zh: "用牌组打机器人", tw: "用牌組打機器人", en: "Built deck vs bot" },
   cpuDeck: { zh: "电脑牌组", tw: "電腦牌組", en: "Bot deck" },
+  playerDeck: { zh: "我用的牌组", tw: "我用的牌組", en: "My deck" },
   cpuTrial: { zh: "试玩牌组", tw: "試玩牌組", en: "Trial deck" },
   cpuCurrent: { zh: "当前组牌", tw: "目前組牌", en: "Deck in the builder" },
   cpuUsing: { zh: "电脑使用：{name}", tw: "電腦使用：{name}", en: "Bot uses: {name}" },
+  playerUsing: { zh: "我使用：{name}", tw: "我使用：{name}", en: "You use: {name}" },
   cpuShort: { zh: "这副不足 8 张角色，电脑会改用试玩牌组", tw: "這副不足 8 張角色，電腦會改用試玩牌組", en: "Fewer than 8 characters, so the bot uses the trial deck" },
   vsHuman: { zh: "双人对战", tw: "雙人對戰", en: "Two players" },
   stats: { zh: "战绩", tw: "戰績", en: "Stats" },
@@ -5319,45 +5324,109 @@ function setCpuPreset(value) {
   } catch (error) { /* the menu still uses the choice for this render */ }
 }
 
-function cpuPresetOptions() {
-  const options = [
-    { value: "trial", label: dt("cpuTrial") },
-    { value: "builder", label: dt("cpuCurrent") },
-  ];
-  const saved = getSavedDecks();
-  Object.keys(saved).sort((a, b) => a.localeCompare(b)).forEach((name) => {
+function playerPreset() {
+  try {
+    return localStorage.getItem("mhr_player_deck") || "builder";
+  } catch (error) {
+    return "builder";
+  }
+}
+
+function setPlayerPreset(value) {
+  try {
+    localStorage.setItem("mhr_player_deck", value || "builder");
+  } catch (error) { /* the menu still uses the choice for this render */ }
+}
+
+function publicPresetValue(item) {
+  return `pub:${encodeURIComponent(item.owner)}:${encodeURIComponent(item.name)}`;
+}
+
+function findPublicDeck(picked) {
+  if (!picked.startsWith("pub:")) return null;
+  const raw = picked.slice(4);
+  const split = raw.indexOf(":");
+  if (split < 0) return null;
+  let owner = "";
+  let name = "";
+  try {
+    owner = decodeURIComponent(raw.slice(0, split));
+    name = decodeURIComponent(raw.slice(split + 1));
+  } catch (error) {
+    return null;
+  }
+  return sharedDecks.find((item) => item.visibility === "public" && item.owner === owner && item.name === name) || null;
+}
+
+let sharedStamp = 0;
+
+async function loadSharedForDuel() {
+  const stamp = sharedStamp + 1;
+  sharedStamp = stamp;
+  try {
+    const response = await apiFetch("/api/shared", { cache: "no-store" });
+    if (!response.ok || stamp !== sharedStamp) return;
+    const data = await response.json();
+    sharedDecks = data.decks || [];
+    if (!duel && screen === "duel") renderDuel();
+  } catch (error) { /* the menu keeps trial, current, and saved decks */ }
+}
+
+function deckChoices(includeTrial) {
+  const options = [];
+  if (includeTrial) options.push({ value: "trial", label: dt("cpuTrial") });
+  options.push({ value: "builder", label: dt("cpuCurrent") });
+  Object.keys(getSavedDecks()).sort((a, b) => a.localeCompare(b)).forEach((name) => {
     options.push({ value: `saved:${name}`, label: name });
   });
-  const picked = cpuPreset();
-  return { options, current: options.some((opt) => opt.value === picked) ? picked : "trial" };
+  sharedDecks.filter((item) => item.visibility === "public" && !item.mine).forEach((item) => {
+    options.push({ value: publicPresetValue(item), label: `${item.name} · ${item.owner}` });
+  });
+  return options;
+}
+
+function pileFromChoice(picked) {
+  if (picked === "builder") return { deck, rush, name: dt("cpuCurrent") };
+  if (picked.startsWith("saved:")) {
+    const name = picked.slice(6);
+    const saved = getSavedDecks()[name];
+    if (!saved) return null;
+    return { deck: saved.deck || {}, rush: saved.rush || {}, name };
+  }
+  const item = findPublicDeck(picked);
+  if (!item) return null;
+  return { deck: item.deck || {}, rush: item.rush || {}, name: `${item.name} · ${item.owner}` };
+}
+
+function packFromChoice(picked, fallbackName) {
+  const pile = pileFromChoice(picked);
+  const ids = pile ? characterIdsFrom(pile.deck) : [];
+  if (!pile || ids.length < 8) return { ids: trialCharacterIds(), impact: null, name: fallbackName, used: "trial" };
+  const impact = rushIdsFrom(pile.rush);
+  return { ids: shuffleIds(ids), impact: impact.length ? impact : null, name: pile.name, used: picked };
 }
 
 function cpuPack() {
   const picked = cpuPreset();
-  let pile = null;
-  let name = dt("cpuTrial");
-  if (picked === "builder") {
-    pile = { deck, rush };
-    name = dt("cpuCurrent");
-  } else if (picked.startsWith("saved:")) {
-    const saved = getSavedDecks()[picked.slice(6)];
-    if (saved) {
-      pile = { deck: saved.deck || {}, rush: saved.rush || {} };
-      name = picked.slice(6);
-    }
-  }
-  const ids = pile ? characterIdsFrom(pile.deck) : [];
-  if (!pile || ids.length < 8) return { ids: trialCharacterIds(), impact: null, name: dt("cpuTrial"), used: "trial" };
-  const impact = rushIdsFrom(pile.rush);
-  return { ids: shuffleIds(ids), impact: impact.length ? impact : null, name, used: picked };
+  if (picked === "trial") return { ids: trialCharacterIds(), impact: null, name: dt("cpuTrial"), used: "trial" };
+  return packFromChoice(picked, dt("cpuTrial"));
 }
 
-function cpuPresetMarkup() {
-  const { options, current } = cpuPresetOptions();
-  const pack = cpuPack();
-  const hint = cpuPreset() !== "trial" && pack.used === "trial" ? dt("cpuShort") : dt("cpuUsing", { name: pack.name });
+function playerPack() {
+  return packFromChoice(playerPreset() || "builder", dt("cpuTrial"));
+}
+
+function presetMarkup(kind) {
+  const cpu = kind === "cpu";
+  const options = deckChoices(cpu);
+  const picked = cpu ? cpuPreset() : playerPreset();
+  const current = options.some((opt) => opt.value === picked) ? picked : (cpu ? "trial" : "builder");
+  const pack = cpu ? cpuPack() : playerPack();
+  const fellBack = pack.used === "trial" && current !== "trial";
+  const hint = fellBack ? dt("cpuShort") : dt(cpu ? "cpuUsing" : "playerUsing", { name: pack.name });
   const opts = options.map((opt) => `<option value="${escapeHtml(opt.value)}"${opt.value === current ? " selected" : ""}>${escapeHtml(opt.label)}</option>`).join("");
-  return `<label class="cpu-preset"><span>${escapeHtml(dt("cpuDeck"))}</span><select data-cpu-deck>${opts}</select><p>${escapeHtml(hint)}</p></label>`;
+  const attr = cpu ? "data-cpu-deck" : "data-player-deck";
+  return `<label class="cpu-preset"><span>${escapeHtml(dt(cpu ? "cpuDeck" : "playerDeck"))}</span><select ${attr}>${opts}</select><p>${escapeHtml(hint)}</p></label>`;
 }
 
 function freshUnit(id, faceDown) {
@@ -5381,12 +5450,12 @@ function duelLog(text) {
 
 function startDuel(source, mode) {
   const trial = trialCharacterIds();
-  const built = source === "builder" ? deckIdsFromBuilder() : null;
   const versusBot = mode === "bot";
+  const player = source === "builder" ? playerPack() : null;
   const cpu = versusBot ? cpuPack() : null;
   duel = {
     uid: 0, serial: 1,
-    players: [makeDuelPlayer("玩家 1", built || trial), makeDuelPlayer(versusBot ? "CPU" : "玩家 2", cpu ? cpu.ids : trialCharacterIds(), cpu ? cpu.impact : null)],
+    players: [makeDuelPlayer("玩家 1", player ? player.ids : trial, player ? player.impact : null), makeDuelPlayer(versusBot ? "CPU" : "玩家 2", cpu ? cpu.ids : trialCharacterIds(), cpu ? cpu.impact : null)],
     cpuDeck: cpu ? cpu.name : "",
     turn: 0, phase: "mulligan", mulligan: 0, mulliganPick: [],
     calls: 0, deployed: false, arranged: false, arranging: false,
@@ -5397,7 +5466,7 @@ function startDuel(source, mode) {
     recorded: false,
     log: [dt("trialLog")],
   };
-  if (built) duel.log.unshift(dt("builtLog"));
+  if (player && player.used !== "trial") duel.log.unshift(dt("builtLog"));
 }
 
 function me() { return duel.players[duel.turn]; }
@@ -6763,7 +6832,8 @@ function renderDuel() {
     root.innerHTML = `<div class="duel-mat is-menu"><div class="duel-menu">
       ${langChips()}
       <h2>${dt("title")}</h2>
-      ${cpuPresetMarkup()}
+      ${presetMarkup("player")}
+      ${presetMarkup("cpu")}
       <div class="duel-modes">
         <button type="button" class="primary-btn" data-duel-start="trial" data-duel-mode="bot">${dt("vsBot")}</button>
         <button type="button" class="ghost-btn" data-duel-start="builder" data-duel-mode="bot">${dt("vsBotDeck")}</button>
@@ -7291,9 +7361,10 @@ function bindEvents() {
   $("btn-reset").addEventListener("click", resetFilters);
   $("duel-view").addEventListener("click", onDuelClick);
   $("duel-view").addEventListener("change", (event) => {
-    const select = event.target.closest("select[data-cpu-deck]");
+    const select = event.target.closest("select[data-cpu-deck], select[data-player-deck]");
     if (!select || duel) return;
-    setCpuPreset(select.value);
+    if (select.dataset.playerDeck != null) setPlayerPreset(select.value);
+    else setCpuPreset(select.value);
     renderDuel();
   });
   $("duel-view").addEventListener("pointerdown", onDuelPointerDown);
