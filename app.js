@@ -1811,7 +1811,9 @@ const DUEL_TEXT = {
   arranged: { zh: "调整完成", tw: "調整完成", en: "Done" },
   skip: { zh: "这张不攻击", tw: "這張不攻擊", en: "Don't attack" },
   payOk: { zh: "确认撤退 {n}/{need}", tw: "確認撤退 {n}/{need}", en: "Retreat {n}/{need}" },
-  payCounter: { zh: "应对号召 {card}（Lv{need}）。点选要撤退的角色，合计 {n}/{need}。盖放算 Lv1。", tw: "應對號召 {card}（Lv{need}）。點選要撤退的角色，合計 {n}/{need}。蓋放算 Lv1。", en: "Counter call {card} (Lv{need}). Choose characters to retreat. Total {n}/{need}. A set card counts as Lv1." },
+  payCounter: { zh: "应对号召 {card}（Lv{need}）。点选要撤退的卡，合计 {n}/{need}。盖放可以逐张选，每张算 Lv1。", tw: "應對號召 {card}（Lv{need}）。點選要撤退的卡，合計 {n}/{need}。蓋放可以逐張選，每張算 Lv1。", en: "Counter call {card} (Lv{need}). Choose cards to retreat. Total {n}/{need}. Pick each set card; each counts as Lv1." },
+  payCall: { zh: "号召 {card}（Lv{need}）。点选要撤退的卡，合计 {n}/{need}。盖放可以逐张选，每张算 Lv1。", tw: "號召 {card}（Lv{need}）。點選要撤退的卡，合計 {n}/{need}。蓋放可以逐張選，每張算 Lv1。", en: "Call {card} (Lv{need}). Choose cards to retreat. Total {n}/{need}. Pick each set card; each counts as Lv1." },
+  paySetLv: { zh: "盖放 · 算 Lv1", tw: "蓋放 · 算 Lv1", en: "Set · counts as Lv1" },
   payPlace: { zh: "合计刚好。选择号召到哪里。", tw: "合計剛好。選擇號召到哪裡。", en: "The total matches. Choose where to call it." },
   payNone: { zh: "场上没有可以撤退的角色。", tw: "場上沒有可以撤退的角色。", en: "There is no character you can retreat." },
   paySet: { zh: "盖放", tw: "蓋放", en: "Set" },
@@ -1820,7 +1822,7 @@ const DUEL_TEXT = {
   toBase: { zh: "{card} 放到 BASE", tw: "{card} 放到 BASE", en: "{card} to BASE" },
   hintDeploy: { zh: "拖一张手牌到 BASE，盖放后抽 1 张。", tw: "拖一張手牌到 BASE，蓋放後抽 1 張。", en: "Drag a card to BASE to set it, then draw 1." },
   hintCall: { zh: "拖一张手牌到空位。Lv1–3 直接放上；Lv4 以上要先撤退。", tw: "拖一張手牌到空位。Lv1–3 直接放上；Lv4 以上要先撤退場上角色。", en: "Drag a card to an empty zone. Lv1–3 play directly. Lv4+ must retreat cards first." },
-  hintPay: { zh: "盖卡当 Lv1。合计刚好后，再拖这张手牌到空位。", tw: "蓋卡當 Lv1。合計剛好後，再拖這張手牌到空位。", en: "A set card counts as Lv1. When the total matches, drag this card to an empty zone." },
+  hintPay: { zh: "窗口里点选要撤退的卡。盖放会写出卡名，点哪张就撤退哪张，每张算 Lv1。", tw: "視窗裡點選要撤退的卡。蓋放會寫出卡名，點哪張就撤退哪張，每張算 Lv1。", en: "Pick cards in the window. Set cards show their names. Each one you pick counts as Lv1." },
   hintPlace: { zh: "拖到 FRONT、WING、BACK 或 BASE 的空位。", tw: "拖到 FRONT、WING、BACK 或 BASE 的空位。", en: "Drag onto an empty FRONT, WING, BACK, or BASE." },
   hintAsk: { zh: "这张放到 BASE：可以盖放，或正面放到基地。", tw: "這張放到 BASE：可以蓋放，或正面放到基地。", en: "Choose set face down, or play this card face up on BASE." },
   hintMove: { zh: "黄框可以战基移动。点一张，会弹出 FRONT、WING、BACK 或 BASE。", tw: "黃框可以戰基移動。點一張，會彈出 FRONT、WING、BACK 或 BASE。", en: "Yellow outline can move. Click one, then choose FRONT, WING, BACK, or BASE." },
@@ -6974,7 +6976,7 @@ function battleMarkup(playerIndex, key) {
   const moveSource = unit && seat && showMoveSource(unit);
   const moveSlot = !unit && seat && moveSlotOpen(key);
   const mark = picked({ area: "battle", key }) || attacking ? " is-pick" : "";
-  const payable = unit && seat && counterPlay() && duel.pending?.type === "pay" && !unitFlags(unit).noPay && !picked({ area: "battle", key }) ? " is-payable" : "";
+  const payable = unit && seat && duel.pending?.type === "pay" && !unitFlags(unit).noPay && !picked({ area: "battle", key }) ? " is-payable" : "";
   const target = legal ? " is-target" : "";
   const hint = callHint ? " is-call-slot" : (moveSlot ? " is-move-slot" : "");
   const movable = moveSource ? " is-move" : "";
@@ -7007,7 +7009,7 @@ function baseMarkup(playerIndex) {
     } else {
       const attr = mine ? `data-duel-base="${index}"` : "disabled";
       const mark = mine && picked({ area: "base", index }) ? " is-pick" : "";
-      const payable = mine && counterPlay() && duel.pending?.type === "pay" && !unitFlags(unit).noPay && !picked({ area: "base", index }) ? " is-payable" : "";
+      const payable = mine && duel.pending?.type === "pay" && !unitFlags(unit).noPay && !picked({ area: "base", index }) ? " is-payable" : "";
       const movable = mine && showMoveSource(unit) ? " is-move" : "";
       const actiHint = mine && !unit.faceDown && actiLit({ area: "base", key: "base", index }) ? " is-acti" : "";
       const see = (mine && duel.phase !== "handoff") || !unit.faceDown;
@@ -7059,24 +7061,26 @@ function askFace(card) {
 }
 
 function payAskMarkup() {
-  if (!counterPlay() || duel.pending?.type !== "pay") return "";
+  if (duel.pending?.type !== "pay") return "";
   const player = boardPlayer();
   const card = cardById.get(player.hand[duel.pending.hand]);
   const need = duel.pending.need;
   const n = paySum();
   const rows = payTargets();
   const buttons = rows.map((pick, index) => {
+    const shown = cardById.get(pick.id);
     const where = moveSlotLabel(pick.area === "base" ? "base" : pick.key);
-    const name = pick.faceDown ? dt("paySet") : cardLabel(cardById.get(pick.id));
+    const levelText = pick.faceDown ? dt("paySetLv") : `Lv${pick.level}`;
     const tone = picked(pick) ? "primary-btn" : "ghost-btn";
-    return `<button type="button" class="${tone}" data-duel-pay="${index}">${escapeHtml(`${where} · ${name} · Lv${pick.level}`)}</button>`;
+    return `<button type="button" class="${tone} is-pay-choice" data-duel-pay="${index}">${askFace(shown)}<span>${escapeHtml(`${where} · ${cardLabel(shown)}`)}</span><b>${escapeHtml(levelText)}</b></button>`;
   }).join("");
   const empty = rows.length ? "" : `<p>${escapeHtml(dt("payNone"))}</p>`;
   const places = n === need
     ? ["van", "wing0", "wing1", "rear", "base"].filter((slot) => slotFreeAfterPay(slot)).map((slot) => `<button type="button" class="primary-btn" data-duel-pay-slot="${slot}">${escapeHtml(moveSlotLabel(slot))}</button>`).join("")
     : "";
   const placeBlock = places ? `<p>${escapeHtml(dt("payPlace"))}</p><div class="duel-ask-actions">${places}</div>` : "";
-  return `<div class="duel-ask is-wide">${askFace(card)}<p>${escapeHtml(dt("payCounter", { card: cardLabel(card), need, n }))}</p>${empty}<div class="duel-ask-actions">${buttons}<button type="button" class="ghost-btn" data-duel-action="cancel">${escapeHtml(dt("cancel"))}</button></div>${placeBlock}</div>`;
+  const title = counterPlay() ? "payCounter" : "payCall";
+  return `<div class="duel-ask is-wide">${askFace(card)}<p>${escapeHtml(dt(title, { card: cardLabel(card), need, n }))}</p>${empty}<div class="duel-ask-actions">${buttons}<button type="button" class="ghost-btn" data-duel-action="cancel">${escapeHtml(dt("cancel"))}</button></div>${placeBlock}</div>`;
 }
 
 function baseAskMarkup() {
@@ -7659,6 +7663,17 @@ function onDuelClick(event) {
     return;
   }
   if (duel.winner !== null) return;
+  if (duel.pending?.type === "pay" && button.dataset.duelPay != null) {
+    const pick = payTargets()[Number(button.dataset.duelPay)];
+    if (pick) togglePay({ area: pick.area, key: pick.key, index: pick.index });
+    renderDuel();
+    return;
+  }
+  if (duel.pending?.type === "pay" && button.dataset.duelPaySlot && paySum() === duel.pending.need) {
+    placeCalled(button.dataset.duelPaySlot);
+    renderDuel();
+    return;
+  }
   if (duel.pending?.type === "acti-pick" && button.dataset.duelFx != null) {
     const opt = duel.pending.options[Number(button.dataset.duelFx)];
     if (opt) queueActi(opt.script, opt.place, opt.owner, opt.actiKey);
@@ -7674,13 +7689,6 @@ function onDuelClick(event) {
       const slot = duel.pending.slot;
       duel.pending = { type: "place", hand: duel.pending.hand, pay: duel.pending.pay };
       if (slot) placeCalled(slot);
-    }
-    if (duel.pending?.type === "pay" && button.dataset.duelPay != null) {
-      const pick = payTargets()[Number(button.dataset.duelPay)];
-      if (pick) togglePay({ area: pick.area, key: pick.key, index: pick.index });
-    }
-    if (duel.pending?.type === "pay" && button.dataset.duelPaySlot && paySum() === duel.pending.need) {
-      placeCalled(button.dataset.duelPaySlot);
     }
     if (button.dataset.duelHand != null) onHand(Number(button.dataset.duelHand));
     if (button.dataset.duelSlot != null) onSlot(button.dataset.duelSlot);
