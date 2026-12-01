@@ -1278,6 +1278,7 @@ body.is-dueling #duel-view { flex: 1; min-height: 0; height: auto; display: flex
 .duel-card.is-acti, .field-slot.is-acti { box-shadow: 0 0 0 3px #f472b6; }
 .field-slot.is-block { box-shadow: 0 0 0 3px #f8fafc; }
 .field-slot.is-call-slot { box-shadow: inset 0 0 0 2px #22d3ee, 0 0 10px rgba(34, 211, 238, 0.35); }
+.field-slot.is-payable { box-shadow: inset 0 0 0 2px #fbbf24; }
 .field-slot.is-drop { box-shadow: 0 0 0 3px #34d399; }
 .duel-ask {
   position: fixed;

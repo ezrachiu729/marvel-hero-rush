@@ -1811,6 +1811,10 @@ const DUEL_TEXT = {
   arranged: { zh: "调整完成", tw: "調整完成", en: "Done" },
   skip: { zh: "这张不攻击", tw: "這張不攻擊", en: "Don't attack" },
   payOk: { zh: "确认撤退 {n}/{need}", tw: "確認撤退 {n}/{need}", en: "Retreat {n}/{need}" },
+  payCounter: { zh: "应对号召 {card}（Lv{need}）。点选要撤退的角色，合计 {n}/{need}。盖放算 Lv1。", tw: "應對號召 {card}（Lv{need}）。點選要撤退的角色，合計 {n}/{need}。蓋放算 Lv1。", en: "Counter call {card} (Lv{need}). Choose characters to retreat. Total {n}/{need}. A set card counts as Lv1." },
+  payPlace: { zh: "合计刚好。选择号召到哪里。", tw: "合計剛好。選擇號召到哪裡。", en: "The total matches. Choose where to call it." },
+  payNone: { zh: "场上没有可以撤退的角色。", tw: "場上沒有可以撤退的角色。", en: "There is no character you can retreat." },
+  paySet: { zh: "盖放", tw: "蓋放", en: "Set" },
   setBtn: { zh: "盖放（抽 1 张）", tw: "蓋放（抽 1 張）", en: "Set (draw 1)" },
   playBtn: { zh: "正面放到基地", tw: "正面放到基地", en: "Play face up" },
   toBase: { zh: "{card} 放到 BASE", tw: "{card} 放到 BASE", en: "{card} to BASE" },
@@ -6146,6 +6150,21 @@ function togglePay(pick) {
   }
 }
 
+function payTargets() {
+  const player = boardPlayer();
+  const rows = [];
+  BATTLE_KEYS.forEach((key) => {
+    const unit = player[key];
+    if (!unit || unitFlags(unit).noPay) return;
+    rows.push({ area: "battle", key, level: unitLevel(unit), id: unit.id, faceDown: !!unit.faceDown });
+  });
+  player.base.forEach((unit, index) => {
+    if (!unit || unitFlags(unit).noPay) return;
+    rows.push({ area: "base", index, level: unitLevel(unit), id: unit.id, faceDown: !!unit.faceDown });
+  });
+  return rows;
+}
+
 function retreatIfZero(unit, job) {
   if (!unit || unit.faceDown || unitPower(unit) > 0) return false;
   const found = findByUid(unit.uid);
@@ -6955,6 +6974,7 @@ function battleMarkup(playerIndex, key) {
   const moveSource = unit && seat && showMoveSource(unit);
   const moveSlot = !unit && seat && moveSlotOpen(key);
   const mark = picked({ area: "battle", key }) || attacking ? " is-pick" : "";
+  const payable = unit && seat && counterPlay() && duel.pending?.type === "pay" && !unitFlags(unit).noPay && !picked({ area: "battle", key }) ? " is-payable" : "";
   const target = legal ? " is-target" : "";
   const hint = callHint ? " is-call-slot" : (moveSlot ? " is-move-slot" : "");
   const movable = moveSource ? " is-move" : "";
@@ -6963,7 +6983,7 @@ function battleMarkup(playerIndex, key) {
   const actiHint = unit && seat && actiLit({ area: "battle", key }) ? " is-acti" : "";
   const blockHint = unit && seat && counterPlay() && interceptors().some((item) => item.key === key) ? " is-block" : "";
   const look = unit ? ` data-duel-look="${escapeHtml(unit.id)}"` : "";
-  return `<button type="button" class="field-slot${mark}${target}${hint}${movable}${arranging}${wingChoice}${actiHint}${blockHint}" ${attrs}${look}>${body}</button>`;
+  return `<button type="button" class="field-slot${mark}${payable}${target}${hint}${movable}${arranging}${wingChoice}${actiHint}${blockHint}" ${attrs}${look}>${body}</button>`;
 }
 
 function attackingTarget(key) {
@@ -6987,11 +7007,12 @@ function baseMarkup(playerIndex) {
     } else {
       const attr = mine ? `data-duel-base="${index}"` : "disabled";
       const mark = mine && picked({ area: "base", index }) ? " is-pick" : "";
+      const payable = mine && counterPlay() && duel.pending?.type === "pay" && !unitFlags(unit).noPay && !picked({ area: "base", index }) ? " is-payable" : "";
       const movable = mine && showMoveSource(unit) ? " is-move" : "";
       const actiHint = mine && !unit.faceDown && actiLit({ area: "base", key: "base", index }) ? " is-acti" : "";
       const see = (mine && duel.phase !== "handoff") || !unit.faceDown;
       const look = see ? ` data-duel-look="${escapeHtml(unit.id)}"` : "";
-      cells.push(`<button type="button" class="field-slot${mark}${movable}${actiHint}" ${attr}${look}>${duelThumb(unit.id, unit.faceDown, mine && duel.phase !== "handoff", unit)}</button>`);
+      cells.push(`<button type="button" class="field-slot${mark}${payable}${movable}${actiHint}" ${attr}${look}>${duelThumb(unit.id, unit.faceDown, mine && duel.phase !== "handoff", unit)}</button>`);
     }
   }
   return `<div class="duel-base zone-base">${cells.join("")}</div>`;
@@ -7035,6 +7056,27 @@ function moveSlotLabel(key) {
 function askFace(card) {
   const src = card ? artSrc(card) : "";
   return src ? `<img src="${escapeHtml(src)}" alt="">` : "";
+}
+
+function payAskMarkup() {
+  if (!counterPlay() || duel.pending?.type !== "pay") return "";
+  const player = boardPlayer();
+  const card = cardById.get(player.hand[duel.pending.hand]);
+  const need = duel.pending.need;
+  const n = paySum();
+  const rows = payTargets();
+  const buttons = rows.map((pick, index) => {
+    const where = moveSlotLabel(pick.area === "base" ? "base" : pick.key);
+    const name = pick.faceDown ? dt("paySet") : cardLabel(cardById.get(pick.id));
+    const tone = picked(pick) ? "primary-btn" : "ghost-btn";
+    return `<button type="button" class="${tone}" data-duel-pay="${index}">${escapeHtml(`${where} · ${name} · Lv${pick.level}`)}</button>`;
+  }).join("");
+  const empty = rows.length ? "" : `<p>${escapeHtml(dt("payNone"))}</p>`;
+  const places = n === need
+    ? ["van", "wing0", "wing1", "rear", "base"].filter((slot) => slotFreeAfterPay(slot)).map((slot) => `<button type="button" class="primary-btn" data-duel-pay-slot="${slot}">${escapeHtml(moveSlotLabel(slot))}</button>`).join("")
+    : "";
+  const placeBlock = places ? `<p>${escapeHtml(dt("payPlace"))}</p><div class="duel-ask-actions">${places}</div>` : "";
+  return `<div class="duel-ask is-wide">${askFace(card)}<p>${escapeHtml(dt("payCounter", { card: cardLabel(card), need, n }))}</p>${empty}<div class="duel-ask-actions">${buttons}<button type="button" class="ghost-btn" data-duel-action="cancel">${escapeHtml(dt("cancel"))}</button></div>${placeBlock}</div>`;
 }
 
 function baseAskMarkup() {
@@ -7451,6 +7493,7 @@ function renderDuel() {
       ${fieldMarkup(top, false)}
       <div class="table-mid">${phaseTrack()}</div>
       ${fieldMarkup(bottom, true)}
+      ${payAskMarkup()}
       ${baseAskMarkup()}
       ${moveAskMarkup()}
       ${effectAskMarkup()}
@@ -7494,7 +7537,8 @@ function actionButtons() {
     const cancel = duel.pending?.type === "place" || duel.pending?.type === "pay"
       ? `<button type="button" class="ghost-btn" data-duel-action="cancel">${dt("cancel")}</button>`
       : "";
-    return `${pay}${blocks}${cancel}<button type="button" class="primary-btn" data-duel-action="counter-done">${dt("counterDone")}</button><span>${escapeHtml(dt("counterHint"))}</span>`;
+    const hint = duel.pending?.type === "pay" ? dt("payCounter", { card: cardLabel(cardById.get(boardPlayer().hand[duel.pending.hand])), need: duel.pending.need, n: paySum() }) : dt("counterHint");
+    return `${pay}${blocks}${cancel}<button type="button" class="primary-btn" data-duel-action="counter-done">${dt("counterDone")}</button><span>${escapeHtml(hint)}</span>`;
   }
   if (duel.phase === "action") {
     const hint = {
@@ -7630,6 +7674,13 @@ function onDuelClick(event) {
       const slot = duel.pending.slot;
       duel.pending = { type: "place", hand: duel.pending.hand, pay: duel.pending.pay };
       if (slot) placeCalled(slot);
+    }
+    if (duel.pending?.type === "pay" && button.dataset.duelPay != null) {
+      const pick = payTargets()[Number(button.dataset.duelPay)];
+      if (pick) togglePay({ area: pick.area, key: pick.key, index: pick.index });
+    }
+    if (duel.pending?.type === "pay" && button.dataset.duelPaySlot && paySum() === duel.pending.need) {
+      placeCalled(button.dataset.duelPaySlot);
     }
     if (button.dataset.duelHand != null) onHand(Number(button.dataset.duelHand));
     if (button.dataset.duelSlot != null) onSlot(button.dataset.duelSlot);
