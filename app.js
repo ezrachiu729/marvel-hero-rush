@@ -1923,7 +1923,8 @@ const DUEL_TEXT = {
   fxAttach: { zh: "{card}：附着到 {target}。", tw: "{card}：附著到 {target}。", en: "{card}: attach to {target}." },
   fxRange: { zh: "{card}：{target} 攻击距离 {n}。", tw: "{card}：{target} 攻擊距離 {n}。", en: "{card}: {target} range {n}." },
   fxToHand: { zh: "{card}：{target} 回到手牌。", tw: "{card}：{target} 回到手牌。", en: "{card}: {target} returns to hand." },
-  fxUnique: { zh: "{card} 和场上的同名角色冲突，不能放上场。", tw: "{card} 和場上的同名角色衝突，不能放上場。", en: "{card} matches a name already on that field, so it cannot enter." },
+  fxUnique: { zh: "唯一：你的场上已经有同名角色，{card} 不能再放上场。", tw: "唯一：你的場上已經有同名角色，{card} 不能再放上場。", en: "UNIQUE: {card} cannot enter. Your field already has that name." },
+  fxAck: { zh: "知道了", tw: "知道了", en: "OK" },
   fxNoCall: { zh: "{card} 现在不能号召。", tw: "{card} 現在不能號召。", en: "{card} cannot be called right now." },
   airAsk: { zh: "这张有空袭。要打这个角色，还是把这个位置当破绽？", tw: "這張有空襲。要打這個角色，還是把這個位置當破綻？", en: "This card has Air Strike. Fight the character, or treat the zone as a weakness?" },
   airFight: { zh: "打角色", tw: "打角色", en: "Fight" },
@@ -2055,7 +2056,7 @@ function interpretAuto(body, where) {
     add({ stat: "flag", flag: "noAttack", who: "foe-back", gate: "have-feature", gateFeature: feature });
     add({ stat: "flag", flag: "noMove", who: "foe-back", gate: "have-feature", gateFeature: feature });
   }
-  if (/【UNIQUE】|same name as this card/i.test(text)) add({ stat: "flag", flag: "unique", who: "self" });
+  if (/\bUNIQUE\b|【UNIQUE】|same name as this card/i.test(text)) add({ stat: "flag", flag: "unique", who: "self" });
   if (/Both Lose/i.test(text)) add({ stat: "flag", flag: "quick", who: "self", timing: "your-turn" });
   if (/1 more Rush Point/i.test(text)) add({ stat: "flag", flag: "onslaught", who: "self" });
   if (/【AIR STRIKE】/i.test(text)) add({ stat: "flag", flag: "air", who: "own-front", filter: { feature: (text.match(/with 【([^】]+)】/i) || [])[1] || "" } });
@@ -2525,14 +2526,32 @@ function handBlocked(id, owner = duel?.turn) {
   return !!liveParts({ id, owner, inHand: true, uid: `hand:${owner}:${id}`, area: "hand", key: "hand" }, "flag").flags.noCall;
 }
 
+function cardIsUnique(card) {
+  if (!card) return false;
+  const type = card.effect_type || "";
+  const text = `${card.effect || ""} ${card.full_effect || ""}`;
+  return /\bUNIQUE\b/i.test(type) || /【UNIQUE】|\bUNIQUE\b|same name as this card/i.test(text);
+}
+
 function nameBlocked(owner, card) {
-  if (!duel || !card) return false;
-  const incomingUnique = autoClauses(card).some((rule) => rule.flag === "unique");
+  if (!duel || !card?.name) return false;
+  const incomingUnique = cardIsUnique(card);
   return fieldUnits(duel.players[owner]).some((unit) => {
-    const other = cardById.get(unit.id);
-    if (!other || other.name !== card.name) return false;
-    return incomingUnique || autoClauses(other).some((rule) => rule.flag === "unique");
+    const ids = [unit.id].concat((unit.attached || []).filter((item) => item.owner === owner).map((item) => item.id));
+    return ids.some((id) => {
+      const other = cardById.get(id);
+      if (!other || other.name !== card.name) return false;
+      return incomingUnique || cardIsUnique(other);
+    });
   });
+}
+
+function refuseUnique(card, actor) {
+  const text = dt("fxUnique", { card: card?.card_no || "" });
+  duelLog(text);
+  const who = actor == null ? boardIndex() : actor;
+  if (duel.mode === "bot" && who === 1) return;
+  duel.pending = { type: "notice", text, cardId: card?.id || "" };
 }
 
 function signNum(value) {
@@ -3963,7 +3982,7 @@ function finishPlay(job, step, slot) {
   if (nameBlocked(job.heldDest, entering)) {
     player.retreat.push(job.heldId);
     job.heldId = null;
-    duelLog(dt("fxUnique", { card: entering?.card_no || "" }));
+    refuseUnique(entering, job.owner);
     return "fail";
   }
   job.context.placedId = job.heldId;
@@ -5350,7 +5369,7 @@ function pushFx(job) {
 }
 
 function pumpFx() {
-  if (pumping || duel.pending?.type === "effect") return;
+  if (pumping || duel.pending?.type === "effect" || duel.pending?.type === "notice") return;
   pumping = true;
   let done = null;
   try {
@@ -5369,6 +5388,7 @@ function pumpFx() {
       if (outcome === "wait") return;
       if (outcome === "fail" || outcome === "stop") {
         duel.fx.shift();
+        if (duel.pending?.type === "notice") return;
         if (outcome === "stop" || duel.winner !== null) {
           duel.fx = [];
           break;
@@ -5642,6 +5662,12 @@ function lookCardMarkup(opt, index) {
   const caption = `<span>${escapeHtml(name)}</span>${feature ? `<small>${escapeHtml(feature)}</small>` : ""}<b>${escapeHtml(opt.label)}</b>`;
   if (opt.miss) return `<div class="look-card is-miss">${face}${caption}</div>`;
   return `<button type="button" class="primary-btn look-card" data-duel-fx="${index}">${face}${caption}</button>`;
+}
+
+function noticeMarkup() {
+  if (duel.pending?.type !== "notice") return "";
+  const card = cardById.get(duel.pending.cardId);
+  return `<div class="duel-ask is-wide">${askFace(card)}<p>${escapeHtml(duel.pending.text || "")}</p><div class="duel-ask-actions"><button type="button" class="primary-btn" data-duel-notice="1">${escapeHtml(dt("fxAck"))}</button></div></div>`;
 }
 
 function effectAskMarkup() {
@@ -6067,7 +6093,7 @@ function placeCalled(slot) {
     return;
   }
   if (nameBlocked(owner, card)) {
-    duelLog(dt("fxUnique", { card: card.card_no }));
+    refuseUnique(card, owner);
     return;
   }
   const need = handLevel(id, owner);
@@ -6649,8 +6675,7 @@ function onHand(index) {
   if (duel.pending?.type === "deploy") {
     if (player.base.length >= 6) return;
     if (nameBlocked(owner, cardById.get(id))) {
-      duelLog(dt("fxUnique", { card: cardById.get(id)?.card_no || id }));
-      duel.pending = null;
+      refuseUnique(cardById.get(id), owner);
       return;
     }
     player.base.push(freshUnit(player.hand.splice(index, 1)[0], true));
@@ -6664,8 +6689,11 @@ function onHand(index) {
   if (duel.pending?.type === "call") {
     const level = handLevel(id, owner);
     if (handBlocked(id, owner) || nameBlocked(owner, cardById.get(id))) {
-      duelLog(dt(handBlocked(id, owner) ? "fxNoCall" : "fxUnique", { card: cardById.get(id)?.card_no || id }));
-      duel.pending = null;
+      if (nameBlocked(owner, cardById.get(id))) refuseUnique(cardById.get(id), owner);
+      else {
+        duelLog(dt("fxNoCall", { card: cardById.get(id)?.card_no || id }));
+        duel.pending = null;
+      }
       return;
     }
     duel.pending = level >= 4
@@ -7132,13 +7160,16 @@ function botAct() {
   }
   if (duel.phase !== "action") return;
   if (!duel.deployed && me().base.length < 6 && me().hand.length) {
-    let low = 0;
+    let low = -1;
     me().hand.forEach((id, index) => {
-      if (handLevel(id) < handLevel(me().hand[low])) low = index;
+      if (nameBlocked(duel.turn, cardById.get(id))) return;
+      if (low < 0 || handLevel(id) < handLevel(me().hand[low])) low = index;
     });
-    duel.pending = { type: "deploy" };
-    onHand(low);
-    return;
+    if (low >= 0) {
+      duel.pending = { type: "deploy" };
+      onHand(low);
+      return;
+    }
   }
   if (duel.calls < callLimit() && botRoom()) {
     let best = -1;
@@ -7302,6 +7333,7 @@ function renderDuel() {
       ${baseAskMarkup()}
       ${moveAskMarkup()}
       ${effectAskMarkup()}
+      ${noticeMarkup()}
       ${airMarkup()}
       ${wingOrderMarkup()}
     </div>
@@ -7400,6 +7432,14 @@ function onDuelClick(event) {
   }
   if (duel.pending?.type === "effect") {
     if (button.dataset.duelFx != null) pickFx(button.dataset.duelFx);
+    renderDuel();
+    return;
+  }
+  if (duel.pending?.type === "notice") {
+    if (button.dataset.duelNotice != null) {
+      duel.pending = null;
+      pumpFx();
+    }
     renderDuel();
     return;
   }
@@ -7635,7 +7675,8 @@ function startCallOn(index, slot) {
   const level = handLevel(id);
   if (!id || duel.calls >= callLimit()) return;
   if (handBlocked(id) || nameBlocked(duel.turn, cardById.get(id))) {
-    duelLog(dt(handBlocked(id) ? "fxNoCall" : "fxUnique", { card: cardById.get(id)?.card_no || id }));
+    if (nameBlocked(duel.turn, cardById.get(id))) refuseUnique(cardById.get(id));
+    else duelLog(dt("fxNoCall", { card: cardById.get(id)?.card_no || id }));
     return;
   }
   if (level >= 4) {
@@ -7674,7 +7715,8 @@ function applyDrop(source, zone) {
     const id = me().hand[source.index];
     const level = handLevel(id);
     if (handBlocked(id) || nameBlocked(duel.turn, cardById.get(id))) {
-      duelLog(dt(handBlocked(id) ? "fxNoCall" : "fxUnique", { card: cardById.get(id)?.card_no || id }));
+      if (nameBlocked(duel.turn, cardById.get(id))) refuseUnique(cardById.get(id));
+      else duelLog(dt("fxNoCall", { card: cardById.get(id)?.card_no || id }));
       return;
     }
     if (duel.pending?.type === "place" && duel.pending.hand === source.index) {
