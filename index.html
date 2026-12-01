@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Marvel Hero Rush / 超英击战 組牌工具</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="styles.css?v=20261201f">
+  <link rel="stylesheet" href="styles.css?v=20261201g">
 </head>
 <body class="text-slate-800 h-screen overflow-hidden">
   <div id="auth-gate" class="auth-gate hidden">
@@ -98,6 +98,7 @@
             <option value="power" data-i18n="sort.power">排序：力量</option>
             <option value="attribute" data-i18n="sort.attribute">排序：顏色</option>
           </select>
+          <button type="button" id="rush-only" class="chip" data-i18n="sort.rush">衝擊卡</button>
           <button id="btn-reset" data-i18n="reset" class="px-3 py-2 text-sm bg-slate-200 hover:bg-slate-300 rounded-lg">重置</button>
           <button type="button" id="filter-toggle" class="filter-toggle" data-i18n="filter.toggle">篩選</button>
         </div>
@@ -255,6 +256,6 @@
   </div>
 
   <script src="api-base.js?v=20261201a"></script>
-  <script src="app.js?v=20261201e"></script>
+  <script src="app.js?v=20261201g"></script>
 </body>
 </html>

@@ -12,6 +12,7 @@ let cardById = new Map();
 let deck = {};
 let rush = {};
 let deckView = "all";
+let rushOnly = false;
 let previewId = null;
 let cardLang = localStorage.getItem("mhr_card_lang") || "tw";
 let cardSize = "large";
@@ -76,6 +77,7 @@ const UI = {
   "sort.level": { zh: "排序：Level", tw: "排序：Level", en: "Sort: level" },
   "sort.power": { zh: "排序：力量", tw: "排序：力量", en: "Sort: power" },
   "sort.attribute": { zh: "排序：颜色", tw: "排序：顏色", en: "Sort: color" },
+  "sort.rush": { zh: "冲击卡", tw: "衝擊卡", en: "Rush Point" },
   reset: { zh: "重置", tw: "重置", en: "Reset" },
   "count.total": { zh: "共 {total} 张", tw: "共 {total} 張", en: "{total} cards" },
   "own.progress": { zh: "已拥有 {owned} / {total}", tw: "已擁有 {owned} / {total}", en: "Owned {owned} / {total}" },
@@ -409,6 +411,7 @@ function isLateRushPrint(card, rarity) {
 }
 
 function rushPinned(filters) {
+  if (rushOnly) return true;
   if (filters.series.length) return true;
   const compact = compactSearch(filters.q);
   if (!compact) return false;
@@ -434,6 +437,7 @@ function matchesQuery(card, filters) {
 
 function matchesFilters(card, filters) {
   const rushCard = isRushCard(card);
+  if (rushOnly && !rushCard) return false;
   if (filters.series.length && !filters.series.includes(card.series)) return false;
   if (rushCard && rushPinned(filters)) return matchesQuery(card, filters);
   if (!rushCard && filters.attr.length && !filters.attr.includes(card.attribute)) return false;
@@ -644,7 +648,7 @@ function renderCatalog() {
   const lateEntries = entries.filter(lateRush);
   if (rushPinned(filters)) entries.splice(0, entries.length, ...earlyRush, ...otherEntries, ...lateEntries);
   else entries.splice(0, entries.length, ...entries.filter((entry) => !lateRush(entry)), ...lateEntries);
-  const rushCount = rushPinned(filters) ? earlyRush.length : 0;
+  const rushCount = rushOnly ? earlyRush.length + lateEntries.length : (rushPinned(filters) ? earlyRush.length : 0);
   $("shown-count").textContent = entries.length;
   updateCountLine();
   updateOwnAddAll(entries.length);
@@ -718,7 +722,7 @@ function renderCards() {
   const lateCards = filtered.filter(lateRushCard);
   if (rushPinned(filters)) filtered.splice(0, filtered.length, ...earlyRush, ...otherCards, ...lateCards);
   else filtered.splice(0, filtered.length, ...filtered.filter((card) => !lateRushCard(card)), ...lateCards);
-  const rushCount = rushPinned(filters) ? earlyRush.length : 0;
+  const rushCount = rushOnly ? earlyRush.length + lateCards.length : (rushPinned(filters) ? earlyRush.length : 0);
   $("shown-count").textContent = filtered.length;
   updateCountLine();
   syncQuickChips();
@@ -1240,8 +1244,15 @@ function clearBrowseFilters() {
 function resetFilters() {
   $("search").value = "";
   $("sort-by").value = "card_no";
+  setRushOnly(false);
   clearBrowseFilters();
   renderCards();
+}
+
+function setRushOnly(on) {
+  rushOnly = !!on;
+  const button = $("rush-only");
+  if (button) button.classList.toggle("is-on", rushOnly);
 }
 
 function openCardInBuilder() {
@@ -7519,6 +7530,12 @@ function bindEvents() {
       return;
     }
 
+    const rushChip = e.target.closest("#rush-only");
+    if (rushChip) {
+      setRushOnly(!rushOnly);
+      renderCards();
+      return;
+    }
     const chip = e.target.closest(".chip[data-group]");
     if (chip) {
       chip.classList.toggle("is-on");

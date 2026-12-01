@@ -172,6 +172,7 @@ body {
 .chip-lang.is-on,
 .chip-size.is-on,
 .chip-deck.is-on,
+#rush-only.is-on,
 #owned-only.is-on,
 #save-private.is-on,
 #save-public.is-on { background: #1e293b; color: #fff; border-color: #1e293b; }
