@@ -1378,7 +1378,10 @@ function applyScreen() {
   const share = screen === "share";
   const duelScreen = screen === "duel";
   document.body.classList.toggle("is-dueling", duelScreen);
-  if (!duelScreen) hideDuelPeek();
+  if (!duelScreen) {
+    hideDuelPeek();
+    hideCardInspect();
+  }
   $("deck-panel").classList.toggle("is-off", !builder);
   $("own-view-row").classList.toggle("is-off", !catalog);
   $("own-add-all").classList.toggle("is-off", !catalog);
@@ -1769,12 +1772,50 @@ async function submitAuth(event) {
 let duel = null;
 let pumping = false;
 let duelDrag = null;
+let lookHold = null;
+let lookSuppressClick = false;
+let clockTimer = null;
+function savedMatchMinutes() {
+  const raw = localStorage.getItem("mhr_duel_minutes");
+  if (raw == null) return 40;
+  const minutes = Number(raw);
+  return [0, 10, 20, 40].includes(minutes) ? minutes : 40;
+}
+let matchMinutes = savedMatchMinutes();
+let sandbox = null;
+let sandboxPast = [];
 const BATTLE_KEYS = ["van", "wing0", "wing1", "rear"];
 const BATTLE_NAME = { van: "先鋒", wing0: "側翼", wing1: "側翼", rear: "後衛" };
 const DUEL_TEXT = {
   back: { zh: "返回", tw: "返回", en: "Back" },
+  leaveAsk: { zh: "离开后这局结束，不计算胜负。确定离开？", tw: "離開後這局結束，不計算勝負。確定離開？", en: "Leave this duel now? It will not be recorded." },
+  concede: { zh: "弃权", tw: "棄權", en: "Forfeit" },
+  concedeAsk: { zh: "{name}弃权，对方获胜。确定？", tw: "{name}棄權，對方獲勝。確定？", en: "{name} forfeits and the other side wins. Continue?" },
+  concedeLog: { zh: "{name} 弃权。", tw: "{name} 棄權。", en: "{name} forfeits." },
+  timeOff: { zh: "不计时", tw: "不計時", en: "No clock" },
+  time10: { zh: "10 分钟", tw: "10 分鐘", en: "10 min" },
+  time20: { zh: "20 分钟", tw: "20 分鐘", en: "20 min" },
+  time40: { zh: "40 分钟", tw: "40 分鐘", en: "40 min" },
+  timeNote: { zh: "一局 {n} 分钟，每边 {half} 分钟。时间用完就比较牌组剩余张数，多的获胜。", tw: "一局 {n} 分鐘，每邊 {half} 分鐘。時間用完就比較牌組剩餘張數，多的獲勝。", en: "A match is {n} minutes, {half} minutes each. When a clock runs out, the player with more cards left in deck wins." },
+  timeOffNote: { zh: "不计时就打到分出胜负。", tw: "不計時就打到分出勝負。", en: "No clock. Play until someone wins." },
+  timeWin: { zh: "时间到。牌组剩余 {a} 对 {b}，{name} 获胜。", tw: "時間到。牌組剩餘 {a} 對 {b}，{name} 獲勝。", en: "Time. Decks left {a}–{b}. {name} wins." },
+  timeDraw: { zh: "时间到。双方牌组都剩 {n} 张，这局平手。", tw: "時間到。雙方牌組都剩 {n} 張，這局平手。", en: "Time. Both decks have {n} cards left. This duel is a draw." },
+  holdHint: { zh: "长按卡牌可以看清技能。", tw: "長按卡牌可以看清技能。", en: "Press and hold a card to read it." },
+  inspectClose: { zh: "关闭", tw: "關閉", en: "Close" },
+  inspectAttach: { zh: "结附", tw: "結附", en: "Attached" },
   again: { zh: "再来一局", tw: "再來一局", en: "Rematch" },
   catalog: { zh: "返回图鉴", tw: "返回圖鑑", en: "Back to catalog" },
+  sandbox: { zh: "沙盒", tw: "沙盒", en: "Sandbox" },
+  sandboxNote: { zh: "摆好两边的牌再开始。两边都由你操作，可以撤销，不计入战绩。", tw: "擺好兩邊的牌再開始。兩邊都由你操作，可以撤銷，不計入戰績。", en: "Set both sides, then start. You play both. Undo is free, and the result is not recorded." },
+  sandboxHand: { zh: "加入手牌", tw: "加入手牌", en: "To hand" },
+  sandboxSet: { zh: "盖到基地", tw: "蓋到基地", en: "Set in base" },
+  sandboxUp: { zh: "正面放上", tw: "正面放上", en: "Play face up" },
+  sandboxRush: { zh: "冲击 {n}", tw: "衝擊 {n}", en: "Rush {n}" },
+  sandboxFirst: { zh: "{name} 先手", tw: "{name} 先手", en: "{name} goes first" },
+  sandboxStart: { zh: "开始试打", tw: "開始試打", en: "Start" },
+  sandboxUndo: { zh: "撤销", tw: "撤銷", en: "Undo" },
+  sandboxMode: { zh: "沙盒 · 不计战绩", tw: "沙盒 · 不計戰績", en: "Sandbox · not recorded" },
+  sandboxSearch: { zh: "搜卡名或卡号", tw: "搜卡名或卡號", en: "Search name or number" },
   trial: { zh: "双人对战", tw: "雙人對戰", en: "Two players" },
   builder: { zh: "用牌组双人对战", tw: "用牌組雙人對戰", en: "Two players, player 1 uses a built deck" },
   vsBot: { zh: "对战机器人", tw: "對戰機器人", en: "Duel a bot" },
@@ -1959,6 +2000,7 @@ const DUEL_TEXT = {
   fxShift: { zh: "{card}：{n} 张从{from}放到{to}。", tw: "{card}：{n} 張從{from}放到{to}。", en: "{card}: move {n} from {from} to {to}." },
   fxAck: { zh: "知道了", tw: "知道了", en: "OK" },
   fxNoCall: { zh: "{card} 现在不能号召。", tw: "{card} 現在不能號召。", en: "{card} cannot be called right now." },
+  fxUnique: { zh: "{card} 是唯一。场上已经有同名的正面角色，这张留在原处。盖放不受影响。", tw: "{card} 是唯一。場上已經有同名的正面角色，這張留在原處。蓋放不受影響。", en: "{card} is unique. A face-up card with the same name is already on your field, so this card stays where it is. A set card does not count." },
   airAsk: { zh: "这张有空袭。要打这个角色，还是把这个位置当破绽？", tw: "這張有空襲。要打這個角色，還是把這個位置當破綻？", en: "This card has Air Strike. Fight the character, or treat the zone as a weakness?" },
   airFight: { zh: "打角色", tw: "打角色", en: "Fight" },
   airBreach: { zh: "打破绽", tw: "打破綻", en: "Weakness" },
@@ -2570,6 +2612,7 @@ function nameBlocked(owner, card) {
   if (!duel || !card?.name) return false;
   const incomingUnique = cardIsUnique(card);
   return fieldUnits(duel.players[owner]).some((unit) => {
+    if (unit.faceDown) return false;
     const ids = [unit.id].concat((unit.attached || []).filter((item) => item.owner === owner).map((item) => item.id));
     return ids.some((id) => {
       const other = cardById.get(id);
@@ -4072,12 +4115,19 @@ function attachSelfTo(job, host) {
   duelLog(dt("fxAttach", { card: fxNo(job), target: idNo(host.id) }));
 }
 
+function returnHeld(job) {
+  if (!job.heldId) return;
+  const home = job.context?.heldHome || { player: job.owner, zone: "hand" };
+  const zone = home.zone === "void" ? "void" : home.zone === "retreat" ? "retreat" : "hand";
+  duel.players[home.player][zone].push(job.heldId);
+  job.heldId = null;
+}
+
 function finishPlay(job, step, slot) {
   const player = duel.players[job.heldDest];
   const entering = cardById.get(job.heldId);
-  if (nameBlocked(job.heldDest, entering)) {
-    player.retreat.push(job.heldId);
-    job.heldId = null;
+  if (!step.faceDown && nameBlocked(job.heldDest, entering)) {
+    returnHeld(job);
     refuseUnique(entering, job.owner);
     return "fail";
   }
@@ -4131,6 +4181,7 @@ function takeAndPlace(job, step, ref) {
   job.heldId = id;
   job.heldDest = job.owner;
   job.context.placedFrom = step.from || "retreat";
+  job.context.heldHome = { player: ref.playerIndex, zone: ref.area === "void" ? "void" : ref.area === "hand" ? "hand" : "retreat" };
   return askOrDropPlay(job, step);
 }
 
@@ -4785,6 +4836,7 @@ function runPlaceSelf(job, step) {
   job.heldId = id;
   job.heldDest = dest;
   job.context.placedFrom = step.from || "hand";
+  job.context.heldHome = { player: job.owner, zone: step.from === "void" ? "void" : step.from === "retreat" ? "retreat" : "hand" };
   markOnce(job);
   return askOrDropPlay(job, step);
 }
@@ -5439,6 +5491,14 @@ function runPruneFocus(job) {
 }
 
 function runStep(job, step) {
+  if (step.op === "place-self" && !step.faceDown && !job.heldId) {
+    const dest = step.foeDest ? 1 - job.owner : job.owner;
+    const card = cardById.get(job.script.cardId);
+    if (nameBlocked(dest, card)) {
+      refuseUnique(card, job.owner);
+      return "fail";
+    }
+  }
   if (step.ifPlacedLv && (job.context.placedLevel || 0) < step.ifPlacedLv) return "ok";
   if (step.stepGate && !looseGateOk({ looseGate: step.stepGate, gateName: step.stepGateName, gateFeature: step.stepGateFeature, cardId: job.script.cardId }, job.owner, findByUid(job.uid)?.unit)) return "ok";
   if ((step.ask || (step.optional && (step.op === "place-self" || step.op === "retreat-self" || step.op === "attach-hand" || step.op === "attach-between" || step.op === "attach-foe" || step.op === "move-zone" || step.op === "prune-self"))) && !job.accepted && ["power", "range", "level", "retreat-unit", "retreat-self", "discard-self", "prune", "prune-self", "skip-battle", "swap", "place-self", "silence", "grant", "attach-hand", "attach-between", "attach-foe", "move-zone"].includes(step.op)) {
@@ -6253,6 +6313,8 @@ function startDuel(source, mode) {
     mode: versusBot ? "bot" : "pvp",
     source: source === "builder" ? "builder" : "trial",
     recorded: false,
+    clock: matchMinutes ? { limit: matchMinutes, left: [matchMinutes * 30 * 1000, matchMinutes * 30 * 1000], running: null, stamp: performance.now() } : null,
+    draw: false,
     log: [dt("trialLog")],
   };
   if (player && player.used !== "trial") duel.log.unshift(dt("builtLog"));
@@ -6279,6 +6341,12 @@ function controlsField(playerIndex) {
   return playerIndex === duel.turn;
 }
 
+function seesOwnCard(playerIndex) {
+  if (!duel) return false;
+  if (duel.mode === "bot") return playerIndex === 0;
+  return playerIndex === actingIndex();
+}
+
 function unitLevel(unit) {
   if (!unit) return 0;
   if (unit.faceDown) return 1;
@@ -6290,6 +6358,78 @@ function drawCards(player, count) {
   for (let index = 0; index < count && player.library.length; index += 1) drawn.push(player.library.shift());
   player.hand.push(...drawn);
   return drawn.length;
+}
+
+function clockOwner() {
+  if (!duel || duel.winner !== null || duel.draw || duel.phase === "over" || duel.phase === "handoff") return null;
+  if (duel.phase === "order") {
+    const order = duel.order;
+    if (!order || order.pass || order.passChoose || order.reveal) return null;
+    return order.seat || 0;
+  }
+  return actingIndex();
+}
+
+function syncClock() {
+  const clock = duel?.clock;
+  if (!clock?.limit) return;
+  const now = performance.now();
+  if (clock.running != null) {
+    clock.left[clock.running] = Math.max(0, clock.left[clock.running] - (now - clock.stamp));
+    if (clock.left[clock.running] <= 0) {
+      clock.running = null;
+      clock.stamp = now;
+      finishByClock();
+      return;
+    }
+  }
+  clock.stamp = now;
+  clock.running = clockOwner();
+}
+
+function finishByClock() {
+  if (!duel || duel.winner !== null || duel.draw) return;
+  const left = [duel.players[0].library.length, duel.players[1].library.length];
+  clearTimeout(duel.botTimer);
+  duel.pending = null;
+  duel.fx = [];
+  duel.phase = "over";
+  if (duel.clock) duel.clock.running = null;
+  if (left[0] === left[1]) {
+    duel.draw = true;
+    duelLog(dt("timeDraw", { n: left[0] }));
+    return;
+  }
+  duel.winner = left[0] > left[1] ? 0 : 1;
+  duelLog(dt("timeWin", { name: playerName(duel.winner), a: left[0], b: left[1] }));
+}
+
+function formatClock(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const min = Math.floor(total / 60);
+  const sec = total % 60;
+  return `${min}:${String(sec).padStart(2, "0")}`;
+}
+
+function paintClocks() {
+  if (!duel?.clock?.limit) return;
+  document.querySelectorAll("[data-clock]").forEach((el) => {
+    const index = Number(el.dataset.clock);
+    const left = duel.clock.left[index] || 0;
+    el.textContent = `${playerName(index)} ${formatClock(left)}`;
+    el.classList.toggle("is-running", duel.clock.running === index);
+    el.classList.toggle("is-low", left < 60000);
+  });
+}
+
+function tickClock() {
+  if (screen !== "duel" || !duel?.clock?.limit || duel.winner !== null || duel.draw) return;
+  syncClock();
+  if (duel.draw || duel.winner !== null) {
+    renderDuel();
+    return;
+  }
+  paintClocks();
 }
 
 function checkEmptyDeck(playerIndex) {
@@ -7141,10 +7281,6 @@ function onHand(index) {
   }
   if (duel.pending?.type === "deploy") {
     if (player.base.length >= 6) return;
-    if (nameBlocked(owner, cardById.get(id))) {
-      refuseUnique(cardById.get(id), owner);
-      return;
-    }
     player.base.push(freshUnit(player.hand.splice(index, 1)[0], true));
     duel.deployed = true;
     duel.pending = null;
@@ -7266,7 +7402,8 @@ function duelThumb(id, faceDown, mine, unit) {
     marks.onslaught ? "猛" : "",
     unit?.attached?.length ? `附${unit.attached.length}` : "",
   ].filter(Boolean).join("");
-  return `${art}<b${tone ? ` class="${tone}"` : ""}>${faceDown ? "蓋 " : ""}${power}${levelMark}${flags ? ` ${flags}` : ""}</b>`;
+  const flagMark = flags ? `<i class="unit-flags">${flags}</i>` : "";
+  return `${art}<b class="unit-power${tone ? ` ${tone}` : ""}">${faceDown ? "蓋 " : ""}${power}${levelMark}</b>${flagMark}`;
 }
 
 function actingIndex() {
@@ -7309,7 +7446,7 @@ function battleMarkup(playerIndex, key) {
   const wingChoice = mine && duel.pending?.type === "wing-order" && (key === "wing0" || key === "wing1") ? " is-wing-choice" : "";
   const actiHint = unit && seat && actiLit({ area: "battle", key }) ? " is-acti" : "";
   const blockHint = unit && seat && counterPlay() && interceptors().some((item) => item.key === key) ? " is-block" : "";
-  const look = unit ? ` data-duel-look="${escapeHtml(unit.id)}"` : "";
+  const look = unit ? ` data-duel-look="${escapeHtml(unit.id)}" data-duel-look-uid="${unit.uid || ""}"` : "";
   return `<button type="button" class="field-slot${mark}${payable}${target}${hint}${movable}${arranging}${wingChoice}${actiHint}${blockHint}" ${attrs}${look}>${body}</button>`;
 }
 
@@ -7337,9 +7474,9 @@ function baseMarkup(playerIndex) {
       const payable = mine && duel.pending?.type === "pay" && !unitFlags(unit).noPay && !picked({ area: "base", index }) ? " is-payable" : "";
       const movable = mine && showMoveSource(unit) ? " is-move" : "";
       const actiHint = mine && !unit.faceDown && actiLit({ area: "base", key: "base", index }) ? " is-acti" : "";
-      const see = (mine && duel.phase !== "handoff") || !unit.faceDown;
-      const look = see ? ` data-duel-look="${escapeHtml(unit.id)}"` : "";
-      cells.push(`<button type="button" class="field-slot${mark}${payable}${movable}${actiHint}" ${attr}${look}>${duelThumb(unit.id, unit.faceDown, mine && duel.phase !== "handoff", unit)}</button>`);
+      const reveal = seesOwnCard(playerIndex);
+      const look = !unit.faceDown || reveal ? ` data-duel-look="${escapeHtml(unit.id)}" data-duel-look-uid="${unit.uid || ""}"` : "";
+      cells.push(`<button type="button" class="field-slot${mark}${payable}${movable}${actiHint}" ${attr}${look}>${duelThumb(unit.id, unit.faceDown, reveal, unit)}</button>`);
     }
   }
   return `<div class="duel-base zone-base">${cells.join("")}</div>`;
@@ -7526,7 +7663,7 @@ function duelBook() {
 }
 
 function noteDuelResult() {
-  if (!duel || duel.winner === null || duel.recorded) return;
+  if (!duel || duel.mode === "sandbox" || duel.draw || duel.winner === null || duel.recorded) return;
   duel.recorded = true;
   const book = duelBook();
   const mode = duel.mode === "bot" ? "bot" : "pvp";
@@ -7672,7 +7809,6 @@ function botAct() {
   if (!duel.deployed && me().base.length < 6 && me().hand.length) {
     let low = -1;
     me().hand.forEach((id, index) => {
-      if (nameBlocked(duel.turn, cardById.get(id))) return;
       if (low < 0 || handLevel(id) < handLevel(me().hand[low])) low = index;
     });
     if (low >= 0) {
@@ -7776,7 +7912,7 @@ function actionRemains() {
 function nudgePhase() {
   if (!duel || duel.winner !== null || duel.fx?.length || duel.pending) return false;
   if (duel.mode === "bot" && botReadyPlayer() === 1) return false;
-  if (duel.phase === "handoff" && duel.mode === "bot") {
+  if (duel.phase === "handoff" && (duel.mode === "bot" || duel.mode === "sandbox")) {
     acceptHandoff();
     return true;
   }
@@ -7799,20 +7935,195 @@ function settleFlow() {
   while (guard < 8 && nudgePhase()) guard += 1;
 }
 
+function timeChoices() {
+  const choices = [[0, "timeOff"], [10, "time10"], [20, "time20"], [40, "time40"]];
+  const buttons = choices.map(([minutes, key]) => `<button type="button" class="ghost-btn${matchMinutes === minutes ? " is-on" : ""}" data-duel-time="${minutes}">${dt(key)}</button>`).join("");
+  const note = matchMinutes ? dt("timeNote", { n: matchMinutes, half: matchMinutes / 2 }) : dt("timeOffNote");
+  return `<div class="duel-times">${buttons}</div><p class="duel-time-note">${escapeHtml(note)}</p>`;
+}
+
+function clockMarkup() {
+  if (!duel?.clock?.limit) return "";
+  return `<div class="duel-clocks">${[0, 1].map((index) => {
+    const left = duel.clock.left[index] || 0;
+    const low = left < 60000 ? " is-low" : "";
+    const on = duel.clock.running === index ? " is-running" : "";
+    return `<span class="seat-clock${on}${low}" data-clock="${index}">${escapeHtml(playerName(index))} ${formatClock(left)}</span>`;
+  }).join("")}</div>`;
+}
+
+function concedingPlayer() {
+  if (duel.mode === "bot") return 0;
+  if (duel.phase === "order") return duel.order?.seat || 0;
+  if (duel.phase === "handoff") return duel.mulligan === 1 && duel.handoffNext === "mulligan" ? 0 : actingIndex();
+  return actingIndex();
+}
+
+function blankSandboxSide() {
+  return { hand: [], van: "", wing0: "", wing1: "", rear: "", base: [], rush: 0 };
+}
+
+function openSandbox() {
+  clearTimeout(duel?.botTimer);
+  duel = null;
+  sandboxPast = [];
+  sandbox = { seat: 0, query: "", pick: "", first: 0, sides: [blankSandboxSide(), blankSandboxSide()] };
+  renderDuel();
+}
+
+function sandboxHits() {
+  const query = sandbox.query.trim().toLowerCase();
+  return cards.filter((card) => {
+    if (isRushCard(card)) return false;
+    if (!query) return false;
+    const blob = `${card.card_no} ${card.name || ""} ${card.name_zh || ""} ${card.name_tw || ""}`.toLowerCase();
+    return blob.includes(query);
+  }).slice(0, 8).map((card) => {
+    const on = card.id === sandbox.pick ? " is-on" : "";
+    return `<button type="button" class="ghost-btn${on}" data-sandbox-pick="${escapeHtml(card.id)}">${escapeHtml(card.card_no)} ${escapeHtml(cardName(card))}</button>`;
+  }).join("");
+}
+
+function sandboxSideMarkup(index) {
+  const side = sandbox.sides[index];
+  const on = sandbox.seat === index ? " is-on" : "";
+  const slot = (key, label) => {
+    const id = side[key];
+    const text = id ? cardById.get(id)?.card_no || id : label;
+    return `<button type="button" class="ghost-btn${id ? " is-on" : ""}" data-sandbox-slot="${key}" data-sandbox-seat="${index}">${escapeHtml(text)}</button>`;
+  };
+  const base = side.base.map((item, at) => `<button type="button" class="ghost-btn is-on" data-sandbox-base="${at}" data-sandbox-seat="${index}">${item.faceDown ? "蓋 " : ""}${escapeHtml(cardById.get(item.id)?.card_no || item.id)}</button>`).join("");
+  const hand = side.hand.map((id, at) => `<button type="button" class="ghost-btn is-on" data-sandbox-hand="${at}" data-sandbox-seat="${index}">${escapeHtml(cardById.get(id)?.card_no || id)}</button>`).join("");
+  return `<section class="sandbox-side${on}">
+    <button type="button" class="ghost-btn${on}" data-sandbox-seat="${index}">${escapeHtml(dt("player", { n: index + 1 }))}</button>
+    <div class="sandbox-row">${slot("van", "FRONT")}${slot("wing0", "WING")}${slot("wing1", "WING")}${slot("rear", "BACK")}</div>
+    <div class="sandbox-row">${base}<button type="button" class="ghost-btn" data-sandbox-put="base" data-sandbox-seat="${index}">BASE</button><button type="button" class="ghost-btn" data-sandbox-put="set" data-sandbox-seat="${index}">${dt("sandboxSet")}</button></div>
+    <div class="sandbox-row">${hand}<button type="button" class="ghost-btn" data-sandbox-put="hand" data-sandbox-seat="${index}">${dt("sandboxHand")}</button></div>
+    <button type="button" class="ghost-btn" data-sandbox-rush="${index}">${dt("sandboxRush", { n: side.rush })}</button>
+  </section>`;
+}
+
+function sandboxMarkup() {
+  const hits = sandboxHits();
+  return `<div class="duel-mat is-menu"><div class="duel-menu sandbox-menu">
+    ${langChips()}
+    <h2>${dt("sandbox")}</h2>
+    <p>${escapeHtml(dt("sandboxNote"))}</p>
+    <input class="sandbox-search" data-sandbox-query="1" value="${escapeHtml(sandbox.query)}" placeholder="${escapeHtml(dt("sandboxSearch"))}">
+    <div class="sandbox-hits" id="sandbox-hits">${hits}</div>
+    <div class="sandbox-sides">${sandboxSideMarkup(0)}${sandboxSideMarkup(1)}</div>
+    <div class="duel-modes">
+      <button type="button" class="ghost-btn${sandbox.first === 0 ? " is-on" : ""}" data-sandbox-first="0">${dt("sandboxFirst", { name: dt("player", { n: 1 }) })}</button>
+      <button type="button" class="ghost-btn${sandbox.first === 1 ? " is-on" : ""}" data-sandbox-first="1">${dt("sandboxFirst", { name: dt("player", { n: 2 }) })}</button>
+      <button type="button" class="primary-btn" data-sandbox-start="1">${dt("sandboxStart")}</button>
+      <button type="button" class="ghost-btn" data-sandbox-close="1">${dt("back")}</button>
+    </div>
+  </div></div>`;
+}
+
+function sandboxPut(where) {
+  const id = sandbox.pick;
+  if (!id || !cardById.get(id) || isRushCard(cardById.get(id))) return;
+  const side = sandbox.sides[sandbox.seat];
+  if (where === "hand") {
+    if (side.hand.length >= 9) return;
+    side.hand.push(id);
+  } else if (where === "base" || where === "set") {
+    if (side.base.length >= 6) return;
+    side.base.push({ id, faceDown: where === "set" });
+  } else if (!side[where]) side[where] = id;
+  renderDuel();
+}
+
+function sandboxPlayer(side) {
+  const impact = shuffleIds(impactIds());
+  const timeline = impact.splice(0, Math.min(8, side.rush));
+  const thaw = (id, faceDown) => {
+    if (!id) return null;
+    const unit = freshUnit(id, faceDown);
+    unit.entered = 0;
+    return unit;
+  };
+  return {
+    name: "",
+    library: shuffleIds(trialCharacterIds()),
+    impact,
+    timeline,
+    hand: side.hand.slice(),
+    retreat: [],
+    void: [],
+    van: thaw(side.van, false),
+    wing0: thaw(side.wing0, false),
+    wing1: thaw(side.wing1, false),
+    rear: thaw(side.rear, false),
+    base: side.base.map((item) => thaw(item.id, item.faceDown)),
+  };
+}
+
+function startSandbox() {
+  const setup = sandbox;
+  duel = {
+    uid: 0, serial: 1,
+    players: [null, null],
+    cpuDeck: "",
+    turn: setup.first, phase: "action", mulligan: 0, mulliganPick: [],
+    order: { method: "", picks: [null, null], seat: 0, reveal: true, pass: false },
+    calls: 0, deployed: false, arranged: false, arranging: false,
+    opening: false, battleQueue: [], battleAt: 0, pending: null, winner: null, fx: [], fxAfter: null, strike: null, wingChosen: false,
+    handoffNext: "",
+    mode: "sandbox",
+    source: "sandbox",
+    recorded: true,
+    clock: null,
+    draw: false,
+    log: [dt("sandboxNote")],
+  };
+  duel.players = [sandboxPlayer(setup.sides[0]), sandboxPlayer(setup.sides[1])];
+  sandbox = null;
+  sandboxPast = [];
+  renderDuel();
+}
+
+function sandboxClone(state) {
+  return JSON.parse(JSON.stringify(state, (key, value) => (typeof value === "function" ? undefined : value)));
+}
+
+function rememberSandbox(event) {
+  if (duel?.mode !== "sandbox") return;
+  const button = event?.target?.closest?.("button");
+  if (button?.dataset.duelUndo != null || button?.dataset.lang || button?.dataset.duelLeave != null) return;
+  sandboxPast.push(sandboxClone(duel));
+  if (sandboxPast.length > 40) sandboxPast.shift();
+}
+
+function undoSandbox() {
+  const snap = sandboxPast.pop();
+  if (!snap) return;
+  clearTimeout(duel?.botTimer);
+  duel = snap;
+  renderDuel();
+}
+
 function renderDuel() {
   const root = $("duel-view");
   if (!root) return;
+  if (!duel && sandbox) {
+    root.innerHTML = sandboxMarkup();
+    return;
+  }
   if (!duel) {
     root.innerHTML = `<div class="duel-mat is-menu"><div class="duel-menu">
       ${langChips()}
       <h2>${dt("title")}</h2>
       ${presetMarkup("player")}
       ${presetMarkup("cpu")}
+      ${timeChoices()}
       <div class="duel-modes">
         <button type="button" class="primary-btn" data-duel-start="trial" data-duel-mode="bot">${dt("vsBot")}</button>
         <button type="button" class="ghost-btn" data-duel-start="builder" data-duel-mode="bot">${dt("vsBotDeck")}</button>
         <button type="button" class="ghost-btn" data-duel-start="trial" data-duel-mode="pvp">${dt("trial")}</button>
         <button type="button" class="ghost-btn" data-duel-start="builder" data-duel-mode="pvp">${dt("builder")}</button>
+        <button type="button" class="ghost-btn" data-duel-start="sandbox" data-duel-mode="sandbox">${dt("sandbox")}</button>
       </div>
       ${duelStatsMarkup()}
       <p>${escapeHtml(t("note.duel"))}</p>
@@ -7820,6 +8131,7 @@ function renderDuel() {
     </div></div>`;
     return;
   }
+  syncClock();
   settleFlow();
   noteDuelResult();
   const bottom = duel.mode === "bot" ? 0 : actingIndex();
@@ -7832,7 +8144,9 @@ function renderDuel() {
     : (duel.pending?.type === "counter-offer"
       ? `<div class="duel-cover"><p>${escapeHtml(dt("counterPass", { name: playerName(duel.responder) }))}</p><div class="duel-ask-actions"><button type="button" class="primary-btn" data-duel-counter="give">${dt("counterGive")}</button><button type="button" class="ghost-btn" data-duel-counter="skip">${dt("counterSkip")}</button></div></div>`
       : ""));
-  const win = duel.winner !== null ? `<b class="duel-win">${escapeHtml(dt("win", { name: playerName(duel.winner) }))}</b>` : "";
+  const win = duel.draw
+    ? `<b class="duel-win">${escapeHtml(dt("timeDraw", { n: duel.players[0].library.length }))}</b>`
+    : (duel.winner !== null ? `<b class="duel-win">${escapeHtml(dt("win", { name: playerName(duel.winner) }))}</b>` : "");
   const won = duel.winner !== null ? " is-won" : "";
   const brand = "MARVEL HERO RUSH".split("").map((ch) => `<span>${ch === " " ? "&nbsp;" : ch}</span>`).join("");
   root.innerHTML = `<div class="duel-mat${won}">
@@ -7840,7 +8154,7 @@ function renderDuel() {
       <div class="mat-brand is-left" aria-hidden="true">${brand}</div>
       <div class="mat-brand is-right" aria-hidden="true">${brand}</div>
       ${fieldMarkup(top, false)}
-      <div class="table-mid">${phaseTrack()}</div>
+      <div class="table-mid">${clockMarkup()}${phaseTrack()}</div>
       ${fieldMarkup(bottom, true)}
       ${pileAskMarkup()}
       ${payAskMarkup()}
@@ -7853,14 +8167,17 @@ function renderDuel() {
     </div>
     <aside class="duel-side">
       ${langChips()}
-      <p class="duel-mode">${escapeHtml(duel.mode === "bot" ? dt("vsBot") : dt("vsHuman"))}</p>
+      <p class="duel-mode">${escapeHtml(duel.mode === "sandbox" ? dt("sandboxMode") : duel.mode === "bot" ? dt("vsBot") : dt("vsHuman"))}</p>
       ${duel.mode === "bot" && duel.cpuDeck ? `<p class="duel-cpu">${escapeHtml(dt("cpuUsing", { name: duel.cpuDeck }))}</p>` : ""}
       ${win}
+      <p class="duel-hold-hint">${escapeHtml(dt("holdHint"))}</p>
       <div class="duel-logline">${duel.log.slice(0, 3).map((line) => `<p>${escapeHtml(line)}</p>`).join("")}</div>
       <div class="duel-dock">${actionButtons()}</div>
       <div class="duel-side-foot">
         <button type="button" class="ghost-btn" data-duel-leave="1">${dt("back")}</button>
-        <button type="button" class="ghost-btn" data-duel-start="${duel.source || "trial"}" data-duel-mode="${duel.mode || "pvp"}">${dt("again")}</button>
+        ${duel.mode === "sandbox" ? `<button type="button" class="ghost-btn" data-duel-undo="1" ${sandboxPast.length ? "" : "disabled"}>${dt("sandboxUndo")}</button>` : ""}
+        ${duel.winner === null && !duel.draw && duel.mode !== "sandbox" ? `<button type="button" class="ghost-btn" data-duel-concede="1">${dt("concede")}</button>` : ""}
+        <button type="button" class="ghost-btn" data-duel-start="${duel.mode === "sandbox" ? "sandbox" : (duel.source || "trial")}" data-duel-mode="${duel.mode === "sandbox" ? "sandbox" : (duel.mode || "pvp")}">${dt("again")}</button>
       </div>
     </aside>
     ${cover}
@@ -7923,16 +8240,115 @@ function actionButtons() {
 }
 
 function onDuelClick(event) {
+  if (lookSuppressClick) {
+    lookSuppressClick = false;
+    const leaving = event.target.closest("[data-duel-leave], [data-duel-concede], [data-duel-undo], [data-sandbox-start], [data-sandbox-close]");
+    if (!leaving) return;
+  }
   const button = event.target.closest("button");
   if (!button || !$("duel-view").contains(button)) return;
   if (button.dataset.lang) return;
+  if (sandbox && !duel) {
+    if (button.dataset.sandboxClose != null) {
+      sandbox = null;
+      renderDuel();
+      return;
+    }
+    if (button.dataset.sandboxSeat != null && button.dataset.sandboxSlot == null && button.dataset.sandboxBase == null && button.dataset.sandboxHand == null && button.dataset.sandboxPut == null) {
+      sandbox.seat = Number(button.dataset.sandboxSeat);
+      renderDuel();
+      return;
+    }
+    if (button.dataset.sandboxPick != null) {
+      sandbox.pick = button.dataset.sandboxPick;
+      if (button.dataset.sandboxSeat == null) sandbox.seat = sandbox.seat;
+      renderDuel();
+      return;
+    }
+    if (button.dataset.sandboxFirst != null) {
+      sandbox.first = Number(button.dataset.sandboxFirst);
+      renderDuel();
+      return;
+    }
+    if (button.dataset.sandboxRush != null) {
+      const side = sandbox.sides[Number(button.dataset.sandboxRush)];
+      side.rush = (side.rush + 1) % 9;
+      renderDuel();
+      return;
+    }
+    if (button.dataset.sandboxPut != null) {
+      sandbox.seat = Number(button.dataset.sandboxSeat);
+      sandboxPut(button.dataset.sandboxPut);
+      return;
+    }
+    if (button.dataset.sandboxSlot != null) {
+      sandbox.seat = Number(button.dataset.sandboxSeat);
+      const side = sandbox.sides[sandbox.seat];
+      if (side[button.dataset.sandboxSlot]) side[button.dataset.sandboxSlot] = "";
+      else {
+        sandboxPut(button.dataset.sandboxSlot);
+        return;
+      }
+      renderDuel();
+      return;
+    }
+    if (button.dataset.sandboxBase != null) {
+      sandbox.sides[Number(button.dataset.sandboxSeat)].base.splice(Number(button.dataset.sandboxBase), 1);
+      renderDuel();
+      return;
+    }
+    if (button.dataset.sandboxHand != null) {
+      sandbox.sides[Number(button.dataset.sandboxSeat)].hand.splice(Number(button.dataset.sandboxHand), 1);
+      renderDuel();
+      return;
+    }
+    if (button.dataset.sandboxStart != null) {
+      startSandbox();
+      return;
+    }
+    return;
+  }
+  rememberSandbox(event);
+  if (button.dataset.duelUndo != null) {
+    undoSandbox();
+    return;
+  }
   if (button.dataset.duelLeave != null) {
-    if (duel?.winner !== null) duel = null;
-    screen = "catalog";
+    clearTimeout(duel?.botTimer);
+    const inMatch = !!duel;
+    duel = null;
+    hideCardInspect();
+    screen = inMatch ? "duel" : "catalog";
     applyScreen();
     return;
   }
+  if (button.dataset.duelConcede != null) {
+    if (!duel || duel.winner !== null || duel.draw) return;
+    const who = concedingPlayer();
+    if (!window.confirm(dt("concedeAsk", { name: playerName(who) }))) return;
+    clearTimeout(duel.botTimer);
+    duel.pending = null;
+    duel.fx = [];
+    duel.phase = "over";
+    if (duel.clock) duel.clock.running = null;
+    duel.winner = 1 - who;
+    duelLog(dt("concedeLog", { name: playerName(who) }));
+    renderDuel();
+    return;
+  }
+  if (button.dataset.duelTime != null && !duel) {
+    const minutes = Number(button.dataset.duelTime);
+    if (![0, 10, 20, 40].includes(minutes)) return;
+    matchMinutes = minutes;
+    localStorage.setItem("mhr_duel_minutes", String(minutes));
+    renderDuel();
+    return;
+  }
   if (button.dataset.duelStart != null) {
+    if (button.dataset.duelStart === "sandbox") {
+      openSandbox();
+      return;
+    }
     startDuel(button.dataset.duelStart, button.dataset.duelMode || "pvp");
     renderDuel();
     return;
@@ -8095,6 +8511,65 @@ function onDuelClick(event) {
   renderDuel();
 }
 
+function hideCardInspect() {
+  const box = $("duel-inspect");
+  if (box) box.classList.add("is-off");
+}
+
+function showCardInspect(id, uid) {
+  const card = cardById.get(id);
+  const box = ensureCardInspect();
+  if (!card || !box) return;
+  hideDuelPeek();
+  const image = box.querySelector("img");
+  if (artSrc(card)) {
+    image.src = artSrc(card);
+    image.alt = cardName(card);
+    image.classList.remove("is-off");
+  } else image.classList.add("is-off");
+  box.querySelector("b").textContent = cardName(card);
+  box.querySelector("small").textContent = [
+    card.card_no,
+    card.level ? `Lv.${String(card.level).trim()}` : "",
+    card.power ? String(cardPower(card)) : "",
+    card.attack_range ? `R${String(card.attack_range).trim()}` : "",
+    cardFeature(card),
+  ].filter(Boolean).join(" · ");
+  box.querySelector("p").textContent = cardEffect(card) || dt("noEffect");
+  box.querySelector("[data-inspect-close]").textContent = dt("inspectClose");
+  const found = uid ? findByUid(Number(uid)) : null;
+  const unit = found?.unit;
+  const more = box.querySelector(".duel-inspect-more");
+  const attached = unit?.attached || [];
+  const chips = [];
+  if (unit && unit.id !== id) chips.push(`<button type="button" data-inspect-card="${escapeHtml(unit.id)}" data-inspect-uid="${escapeHtml(String(uid))}">${escapeHtml(cardLabel(cardById.get(unit.id)) || unit.id)}</button>`);
+  attached.forEach((item) => {
+    if (item.id === id) return;
+    chips.push(`<button type="button" data-inspect-card="${escapeHtml(item.id)}" data-inspect-uid="${escapeHtml(String(uid))}">${escapeHtml(dt("inspectAttach"))} ${escapeHtml(cardLabel(cardById.get(item.id)) || item.id)}</button>`);
+  });
+  more.innerHTML = chips.join("");
+  box.classList.remove("is-off");
+}
+
+function ensureCardInspect() {
+  let box = $("duel-inspect");
+  if (box) return box;
+  box = document.createElement("div");
+  box.id = "duel-inspect";
+  box.className = "duel-inspect is-off";
+  box.innerHTML = `<div class="duel-inspect-card"><button type="button" class="primary-btn" data-inspect-close="1"></button><img alt=""><b></b><small></small><p></p><div class="duel-inspect-more"></div></div>`;
+  box.addEventListener("click", (event) => {
+    if (event.target === box || event.target.closest("[data-inspect-close]")) {
+      hideCardInspect();
+      return;
+    }
+    const more = event.target.closest("[data-inspect-card]");
+    if (more) showCardInspect(more.dataset.inspectCard, more.dataset.inspectUid || "");
+  });
+  document.body.appendChild(box);
+  return box;
+}
+
 function hideDuelPeek() {
   const peek = $("duel-peek");
   if (peek) peek.classList.add("is-off");
@@ -8240,6 +8715,7 @@ function startCallOn(index, slot) {
 }
 
 function applyDrop(source, zone) {
+  rememberSandbox();
   if (source.kind === "hand") {
     const slot = zone.dataset.duelSlot;
     if (slot === "base") {
@@ -8348,14 +8824,48 @@ function nearestDrop(zones, x, y) {
   return best;
 }
 
+function armLookHold(el, event) {
+  clearTimeout(lookHold?.timer);
+  lookHold = {
+    id: el.dataset.duelLook,
+    uid: el.dataset.duelLookUid || "",
+    x: event.clientX,
+    y: event.clientY,
+    pointerId: event.pointerId,
+    timer: setTimeout(openLookHold, 450),
+  };
+}
+
+function cancelLookHold() {
+  if (!lookHold) return;
+  clearTimeout(lookHold.timer);
+  lookHold = null;
+}
+
+function openLookHold() {
+  const held = lookHold;
+  lookHold = null;
+  if (!held) return;
+  lookSuppressClick = true;
+  setTimeout(() => { lookSuppressClick = false; }, 500);
+  duelDrag = null;
+  hideDragGhost();
+  clearDropZones();
+  showCardInspect(held.id, held.uid);
+}
+
 function onDuelPointerDown(event) {
   if (event.button !== 0 || !duel) return;
   hideDuelPeek();
+  const look = event.target.closest?.("[data-duel-look]");
+  if (look) armLookHold(look, event);
   const source = dragSourceFrom(event.target);
-  if (!source) return;
-  duelDrag = { ...source, x: event.clientX, y: event.clientY, moved: false, pointerId: event.pointerId };
-  const handle = event.target.closest?.("[data-duel-hand], [data-duel-base], [data-duel-slot]") || event.target;
-  try { handle.setPointerCapture?.(event.pointerId); } catch (error) { /* the gesture still tracks on pointermove */ }
+  if (!source && !look) return;
+  if (source) {
+    duelDrag = { ...source, x: event.clientX, y: event.clientY, moved: false, pointerId: event.pointerId };
+    const handle = event.target.closest?.("[data-duel-hand], [data-duel-base], [data-duel-slot]") || event.target;
+    try { handle.setPointerCapture?.(event.pointerId); } catch (error) { /* the gesture still tracks on pointermove */ }
+  }
   document.addEventListener("pointermove", onDuelPointerMove);
   document.addEventListener("pointerup", onDuelPointerUp);
   document.addEventListener("pointercancel", onDuelPointerUp);
@@ -8365,10 +8875,16 @@ function onDuelPointerUp(event) {
   document.removeEventListener("pointermove", onDuelPointerMove);
   document.removeEventListener("pointerup", onDuelPointerUp);
   document.removeEventListener("pointercancel", onDuelPointerUp);
+  if (lookHold) cancelLookHold();
   finishDuelDrag(event);
 }
 
 function onDuelPointerMove(event) {
+  if (lookHold && event.pointerId === lookHold.pointerId) {
+    const dx = event.clientX - lookHold.x;
+    const dy = event.clientY - lookHold.y;
+    if (dx * dx + dy * dy > 64) cancelLookHold();
+  }
   if (!duelDrag || event.pointerId !== duelDrag.pointerId) return;
   const dx = event.clientX - duelDrag.x;
   const dy = event.clientY - duelDrag.y;
@@ -8388,6 +8904,13 @@ function bindEvents() {
   });
   $("btn-reset").addEventListener("click", resetFilters);
   $("duel-view").addEventListener("click", onDuelClick);
+  $("duel-view").addEventListener("input", (event) => {
+    const box = event.target.closest("[data-sandbox-query]");
+    if (!box || !sandbox || duel) return;
+    sandbox.query = box.value;
+    const list = document.getElementById("sandbox-hits");
+    if (list) list.innerHTML = sandboxHits();
+  });
   $("duel-view").addEventListener("change", (event) => {
     const select = event.target.closest("select[data-cpu-deck], select[data-player-deck]");
     if (!select || duel) return;
@@ -8397,8 +8920,12 @@ function bindEvents() {
   });
   $("duel-view").addEventListener("pointerdown", onDuelPointerDown);
   $("duel-view").addEventListener("dragstart", (event) => event.preventDefault());
+  $("duel-view").addEventListener("contextmenu", (event) => {
+    if (event.target.closest("[data-duel-look]")) event.preventDefault();
+  });
+  if (!clockTimer) clockTimer = setInterval(tickClock, 250);
   $("duel-view").addEventListener("pointerover", (event) => {
-    if (duelDrag?.moved) return;
+    if (duelDrag?.moved || window.matchMedia("(pointer: coarse)").matches) return;
     const look = event.target.closest("[data-duel-look]");
     if (look) showDuelPeek(look.dataset.duelLook, event.clientX);
     else hideDuelPeek();
