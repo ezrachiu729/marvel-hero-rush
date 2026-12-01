@@ -1008,6 +1008,7 @@ body.is-dueling #duel-view { flex: 1; min-height: 0; height: auto; display: flex
 .field-slot.is-call-slot { animation: callPulse 1.3s ease-in-out infinite; }
 .field-slot b.is-up, .duel-card b.is-up { animation: powerPop 0.45s ease-out; }
 .field-slot:disabled { opacity: 1; }
+.duel-ask .ask-back { width: 2.4rem; height: 3.4rem; margin: 0 auto 0.25rem; }
 .duel-back {
   display: block;
   border-radius: 0.3rem;
