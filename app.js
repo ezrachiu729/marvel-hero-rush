@@ -424,6 +424,7 @@ function matchesQuery(card, filters) {
   if (!filters.q) return true;
   const rarityWords = new Set(["C", "R", "SR", "GR", "UR", "MR", "SEC", "PR", "ER", "TR"]);
   const rarities = new Set(String(card.rarity || "").toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean));
+  (card.prints || []).forEach((print) => String(print.rarity || "").toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean).forEach((part) => rarities.add(part)));
   const hay = compactSearch([
     card.name, card.name_zh, card.name_tw, card.rush_title, card.card_no, card.series,
     card.effect, card.effect_zh, card.effect_tw, card.full_effect, card.feature, card.feature_zh, card.feature_tw,
@@ -503,7 +504,7 @@ function basePrint(card) {
   return prints.find((print) => print.rarity !== "MR" && print.rarity !== "SEC") || prints[0];
 }
 
-const RARITY_ORDER = { C: 0, R: 1, SR: 2, GR: 3, UR: 4, MR: 5, SEC: 6, PR: 7, ER: 8, TR: 9 };
+const RARITY_ORDER = { C: 0, R: 1, SR: 2, GR: 3, UR: 4, MR: 5, SEC: 6, PR: 7, ER: 8, TR: 9, "TR-A": 9, "TR-B": 10, "TR-C": 11 };
 
 function matchingPrint(card, rarities) {
   if (!rarities.length) return null;
@@ -658,7 +659,7 @@ function renderCatalog() {
     const name = cardName(card);
     const showName = showNameFor(card);
     const nameLabel = isRushCard(card) ? rushNameLabel(card) : name;
-    const rarityCode = rarityCodes.includes(print.rarity) ? print.rarity : "";
+    const rarityCode = rarityCodes.includes(print.rarity) ? print.rarity : (String(print.rarity || "").startsWith("TR") ? "TR" : "");
     const ownLabel = escapeHtml(t("preview.own"));
     const plusBtn = `<button type="button" data-own-add="${escapeHtml(key)}" class="w-7 h-7 rounded-full bg-blue-600 text-white" title="${ownLabel}">+</button>`;
     const ownControls = !currentUser

@@ -12423,8 +12423,8 @@
     "once": false,
     "effect": "UNIQUE COUNTER\nTRIG【FIELD】：When this card enters the field by calling, you may prune 1 of your opponent's cards with Lv2 or below in the field.",
     "full_effect": "UNIQUE COUNTER\nTRIG【FIELD】：When this card enters the field by calling, you may prune 1 of your opponent's cards with Lv2 or below in the field.",
-    "image": "images/TB01-001.jpg",
-    "image_zh": "images/zh/TB01-001-TR.jpg",
+    "image": "images/TB01-001-A.jpg",
+    "image_zh": "images/zh/TB01-001-A.jpg",
     "name_zh": "「斗界之主」毁灭博士",
     "effect_zh": "唯一 应对\n触发【场上】：此卡因号召放置进场时，可以裁剪敌方场上1张Lv2或以下的卡牌。",
     "feature_zh": "斗界",
@@ -12435,9 +12435,19 @@
     "attribute_tw": "綠色",
     "prints": [
       {
-        "rarity": "TR",
-        "image": "images/TB01-001.jpg",
-        "image_zh": "images/zh/TB01-001-TR.jpg"
+        "rarity": "TR-A",
+        "image": "images/TB01-001-A.jpg",
+        "image_zh": "images/zh/TB01-001-A.jpg"
+      },
+      {
+        "rarity": "TR-B",
+        "image": "images/TB01-001-B.jpg",
+        "image_zh": "images/zh/TB01-001-B.jpg"
+      },
+      {
+        "rarity": "TR-C",
+        "image": "images/TB01-001-C.jpg",
+        "image_zh": "images/zh/TB01-001-C.jpg"
       }
     ]
   },
