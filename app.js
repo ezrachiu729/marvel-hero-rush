@@ -162,6 +162,7 @@ const UI = {
   "share.empty": { zh: "还没有共享牌组。在组卡画面储存时可以选私人或公开。", tw: "還沒有共享牌組。在組卡畫面儲存時可以選私人或公開。", en: "No shared decks yet. Choose private or public when you save." },
   "share.load": { zh: "载入到组卡", tw: "載入到組卡", en: "Load into builder" },
   "share.loadLogin": { zh: "登录后载入", tw: "登入後載入", en: "Log in to load" },
+  "share.play": { zh: "用这副牌开打", tw: "用這副牌開打", en: "Play this deck" },
   "share.search": { zh: "搜寻牌组名 / 作者 / 卡名...", tw: "搜尋牌組名 / 作者 / 卡名...", en: "Search deck, player, or card..." },
   "share.main": { zh: "主牌组 {count}/{max}", tw: "主牌組 {count}/{max}", en: "Main {count}/{max}" },
   "share.noMatch": { zh: "没有符合的牌组", tw: "沒有符合的牌組", en: "No matching decks" },
@@ -482,12 +483,31 @@ function artSrc(card, image) {
   return (print && print.image_zh) || src;
 }
 
+const brokenArt = new Set();
+
+function thumbSrc(src) {
+  const match = /^(images\/(?:zh\/)?)([^/]+)\.(?:jpe?g|png|webp)$/i.exec(src || "");
+  if (!match) return null;
+  return { small: `${match[1]}thumb/${match[2]}.webp`, large: `${match[1]}thumb/${match[2]}@640.webp` };
+}
+
+function artThumb(card, image) {
+  const src = artSrc(card, image);
+  const thumb = src ? thumbSrc(src) : null;
+  return thumb && !brokenArt.has(thumb.small) ? thumb.small : src;
+}
+
 function cardArt(card, image) {
   const src = artSrc(card, image);
   if (!src) {
     return `<div class="card-art-fallback">${escapeHtml(card.card_no || t("noImage"))}</div>`;
   }
-  return `<img src="${escapeHtml(src)}" alt="${escapeHtml(cardName(card))}" loading="lazy">`;
+  const alt = escapeHtml(cardName(card));
+  const thumb = thumbSrc(src);
+  if (!thumb || brokenArt.has(thumb.small)) {
+    return `<img src="${escapeHtml(src)}" alt="${alt}" loading="lazy" decoding="async">`;
+  }
+  return `<img src="${escapeHtml(thumb.small)}" alt="${alt}" loading="lazy" decoding="async" data-fallback-src="${escapeHtml(src)}">`;
 }
 
 function cardPrints(card) {
@@ -1020,6 +1040,17 @@ function apiFetch(path, options = {}) {
   return fetch(apiUrl(path), { ...options, headers });
 }
 
+function trackEvent(name, meta) {
+  try {
+    apiFetch("/api/event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, meta: meta || {} }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch (error) { /* analytics is best-effort */ }
+}
+
 function rememberToken(token) {
   try {
     if (token) localStorage.setItem("mhr_token", token);
@@ -1311,7 +1342,10 @@ function openPreview(id) {
   ].filter(Boolean).join(" · ");
   $("preview-effect").textContent = cardEffect(card) || t("preview.noEffect");
   updatePreviewAdd();
+  previewTrigger = document.activeElement;
   setModalOpen("preview-modal", true);
+  const closeBtn = $("preview-close");
+  if (closeBtn) closeBtn.focus();
 }
 
 function updatePreviewAdd() {
@@ -1384,7 +1418,9 @@ function applyScreen() {
   const shop = screen === "shop";
   const share = screen === "share";
   const duelScreen = screen === "duel";
+  if (!duelScreen) hideGuideCallout();
   document.body.classList.toggle("is-dueling", duelScreen);
+  document.body.classList.toggle("is-catalog", catalog);
   if (!duelScreen) {
     hideDuelPeek();
     hideCardInspect();
@@ -1397,6 +1433,10 @@ function applyScreen() {
   $("own-progress").classList.toggle("is-off", !catalog);
   $("deck-view-row").classList.toggle("is-off", !builder);
   $("owned-only-row").classList.toggle("is-off", !builder || !currentUser);
+  const landingEl = $("landing");
+  if (landingEl) landingEl.classList.toggle("is-off", !catalog);
+  const landingSteps = $("landing-steps");
+  if (landingSteps) landingSteps.classList.toggle("is-off", !catalog);
   $("browser-tools").classList.toggle("is-off", shop || share || duelScreen);
   $("share-tools").classList.toggle("is-off", !share);
   $("card-list").classList.toggle("is-off", shop || share || duelScreen);
@@ -1573,7 +1613,10 @@ function paintShare() {
           <div class="share-curve">${escapeHtml(shareCurve(item.deck))}</div>
           <div class="share-colors">${shareColorLine(item.deck)}</div>
         </div>
-        <button type="button" data-share-load="${index}" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs rounded-lg">${escapeHtml(t(currentUser ? "share.load" : "share.loadLogin"))}</button>
+        <div class="flex flex-col gap-1.5 shrink-0">
+          <button type="button" data-share-play="${index}" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs rounded-lg"${mainTotal < 8 ? " disabled" : ""}>${escapeHtml(t("share.play"))}</button>
+          <button type="button" data-share-load="${index}" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs rounded-lg">${escapeHtml(t(currentUser ? "share.load" : "share.loadLogin"))}</button>
+        </div>
       </div>
       ${shareDeckBody(item, index)}
     </article>`;
@@ -1610,6 +1653,23 @@ function loadSharedDeck(index) {
     return;
   }
   applySharedDeck(item);
+}
+
+function playSharedDeck(index) {
+  const item = sharedDecks[index];
+  if (!item) return;
+  const ids = characterIdsFrom(item.deck || {});
+  if (ids.length < 8) return;
+  const impact = rushIdsFrom(item.rush || {});
+  const name = `${item.name} · ${item.owner}`;
+  screen = "duel";
+  applyScreen();
+  startDuel(null, "bot", false, {
+    player: { ids: shuffleIds(ids), impact: impact.length ? impact : null, name, used: "shared" },
+    cpu: cpuPack(),
+  });
+  if (duel) duel.sharedItem = { name: item.name, owner: item.owner, deck: item.deck || {}, rush: item.rush || {} };
+  renderDuel();
 }
 
 function listingTitle(item) {
@@ -1800,6 +1860,18 @@ const BATTLE_KEYS = ["van", "wing0", "wing1", "rear"];
 const BATTLE_NAME = { van: "先鋒", wing0: "側翼", wing1: "側翼", rear: "後衛" };
 const DUEL_TEXT = {
   back: { zh: "返回", tw: "返回", en: "Back" },
+  logToggle: { zh: "对局记录", tw: "對局記錄", en: "Duel log" },
+  endSeed: { zh: "对局种子", tw: "對局種子", en: "Match seed" },
+  endCopy: { zh: "复制种子", tw: "複製種子", en: "Copy seed" },
+  sharedPromoTitle: { zh: "喜歡「{deck}」？", tw: "喜歡「{deck}」？", en: "Like “{deck}”?" },
+  sharedPromoText: { zh: "登入就可以把这副牌存成自己的牌组，随时编辑、分享。", tw: "登入就可以把這副牌存成自己的牌組，隨時編輯、分享。", en: "Log in to save it as your own deck — edit and share it anytime." },
+  sharedPromoSave: { zh: "存成我的牌组", tw: "存成我的牌組", en: "Save as my deck" },
+  sharedPromoLogin: { zh: "登入并保存", tw: "登入並儲存", en: "Log in to save" },
+  sharedPromoDismiss: { zh: "不用了", tw: "不用了", en: "No thanks" },
+  sharedPromoSaved: { zh: "牌组已载入组卡页。", tw: "牌組已載入組卡頁。", en: "Deck loaded in the builder." },
+  endCopied: { zh: "已复制", tw: "已複製", en: "Copied" },
+  endTurns: { zh: "回合", tw: "回合", en: "turns" },
+  endFair: { zh: "结束前只公开承诺，结束后可用种子重算整局发牌。", tw: "結束前只公開承諾，結束後可用種子重算整局發牌。", en: "Only a commit is shown during the duel; after it ends the seed can reproduce every draw." },
   leaveAsk: { zh: "离开后这局结束，不计算胜负。确定离开？", tw: "離開後這局結束，不計算勝負。確定離開？", en: "Leave this duel now? It will not be recorded." },
   concede: { zh: "弃权", tw: "棄權", en: "Forfeit" },
   concedeAsk: { zh: "{name}弃权，对方获胜。确定？", tw: "{name}棄權，對方獲勝。確定？", en: "{name} forfeits and the other side wins. Continue?" },
@@ -1821,13 +1893,26 @@ const DUEL_TEXT = {
   startPlay: { zh: "开始对战", tw: "開始對戰", en: "Start" },
   guideStart: { zh: "带我打一局", tw: "帶我打一局", en: "Guide me" },
   guideMenu: { zh: "新手先按这里。用试玩牌组对机器人，旁边会一步一步提示你。", tw: "新手先按這裏。用試玩牌組對機器人，旁邊會一步一步提示你。", en: "New here? Start with this. You get a trial deck vs a bot, with tips as you play." },
-  guideOff: { zh: "关掉提示", tw: "關掉提示", en: "Hide tips" },
+  guideOff: { zh: "關閉提示", tw: "關閉提示", en: "Hide tips" },
+  guideOpen: { zh: "显示教学", tw: "顯示教學", en: "Show tutorial" },
+  guideBadge: { zh: "教學 {n}/{total}", tw: "教學 {n}/{total}", en: "Step {n}/{total}" },
+  guideStepOrder: { zh: "決定先手", tw: "決定先手", en: "Who goes first" },
+  guideStepMulligan: { zh: "換牌", tw: "換牌", en: "Mulligan" },
+  guideStepDeploy: { zh: "蓋放", tw: "蓋放", en: "Set" },
+  guideStepCall: { zh: "號召", tw: "號召", en: "Call" },
+  guideStepEnd: { zh: "結束行動", tw: "結束行動", en: "End action" },
+  guideStepArrange: { zh: "調整戰區", tw: "調整戰區", en: "Arrange" },
+  guideStepBattle: { zh: "戰鬥", tw: "戰鬥", en: "Battle" },
+  guideStepCounter: { zh: "應對", tw: "應對", en: "Counter" },
+  guideStepDiscard: { zh: "棄牌", tw: "棄牌", en: "Discard" },
+  guideStepFx: { zh: "效果", tw: "效果", en: "Effect" },
+  guideStepDone: { zh: "完成", tw: "完成", en: "Done" },
   guideMode: { zh: "新手引导 · 对战机器人", tw: "新手引導 · 對戰機器人", en: "Guided · vs bot" },
-  guideLog: { zh: "新手引导：跟机器人打一局。先把 9 张冲击卡放上时间线，或让对手牌组变成 0 张，就获胜。", tw: "新手引導：跟機器人打一局。先把 9 張衝擊卡放上時間線，或讓對手牌組變成 0 張，就獲勝。", en: "Guided duel vs a bot. Win with 9 impact cards on the timeline, or by emptying the opponent deck." },
-  guideOrder: { zh: "猜拳或拣数字决定谁先手。先手第一回合没有战斗。", tw: "猜拳或揀數字決定誰先手。先手第一回合沒有戰鬥。", en: "Rock-paper-scissors or pick a number to decide who goes first. The first player has no battle on turn 1." },
-  guideMulligan: { zh: "点选手牌可以放回牌组底再抽。想换走的就点选，再按放回并抽返。", tw: "點選手牌可以放回牌組底再抽。想換走的就點選，再按放回並抽返。", en: "Tap cards to put them on the bottom and redraw. Select what you want to change, then redraw." },
-  guideActionDeploy: { zh: "先按「盖放」，把手牌盖到基地。每回合最多盖 1 张。", tw: "先按「蓋放」，把手牌蓋到基地。每回合最多蓋 1 張。", en: "Tap Set, then put 1 hand card face down into BASE. Once per turn." },
-  guideActionCall: { zh: "再按「号召」，把手牌角色放到战区。Lv1–3 直接放；Lv4 以上要先撤退场上角色。", tw: "再按「號召」，把手牌角色放到戰區。Lv1–3 直接放；Lv4 以上要先撤退場上角色。", en: "Tap Call and put a character into battle. Lv1–3 play free. Lv4+ must retreat field cards first." },
+  guideLog: { zh: "新手引導：跟機械人打一局。先把 9 張衝擊卡放上時間線，或令對手牌組變 0 張就贏。每一步都會提示你。", tw: "新手引導：跟機械人打一局。先把 9 張衝擊卡放上時間線，或令對手牌組變 0 張就贏。每一步都會提示你。", en: "Guided duel vs a bot. Win with 9 impact cards on the timeline, or by emptying the opponent deck. Tips guide every step." },
+  guideOrder: { zh: "先猜拳決定誰先手。先手第 1 回合跳過戰鬥。", tw: "先猜拳決定誰先手。先手第 1 回合跳過戰鬥。", en: "Win rock-paper-scissors to go first. The first player skips battle on turn 1." },
+  guideMulligan: { zh: "點想換走的手牌，再按「放回並抽返」；不想換就直接按保留。", tw: "點想換走的手牌，再按「放回並抽返」；不想換就直接按保留。", en: "Tap the cards you want to swap, then redraw. Or keep them all." },
+  guideActionDeploy: { zh: "第一步：按「基地部署」，再點一張手牌蓋到基地（每回合 1 次）。", tw: "第一步：按「基地部署」，再點一張手牌蓋到基地（每回合 1 次）。", en: "Step 1: tap Set, then tap 1 hand card to place it face down in BASE. Once per turn." },
+  guideActionCall: { zh: "第二步：按「號召」再點手牌。Lv1–3 直接上場；Lv4 以上要先點場上角色撤退來湊等級。", tw: "第二步：按「號召」再點手牌。Lv1–3 直接上場；Lv4 以上要先點場上角色撤退來湊等級。", en: "Step 2: tap Call, then a hand card. Lv1-3 play free; Lv4+ needs field cards retreated to pay." },
   guideActionEnd: { zh: "盖放和号召做完后，按「结束行动」进入战斗。", tw: "蓋放和號召做完後，按「結束行動」進入戰鬥。", en: "When you are done setting and calling, tap End action to fight." },
   guideDeploy: { zh: "点一张手牌，盖到基地。", tw: "點一張手牌，蓋到基地。", en: "Tap a hand card to set it face down in BASE." },
   guideCall: { zh: "点一张手牌来号召。空位会亮起来。", tw: "點一張手牌來號召。空位會亮起來。", en: "Tap a hand card to call. Empty zones light up." },
@@ -1835,12 +1920,12 @@ const DUEL_TEXT = {
   guidePlace: { zh: "拣一个空位把角色放上去。", tw: "揀一個空位把角色放上去。", en: "Pick an empty zone for this character." },
   guideMove: { zh: "点一张角色，再点它要移去的位置。", tw: "點一張角色，再點它要移去的位置。", en: "Tap a character, then the zone it should move to." },
   guideActi: { zh: "点有起动效果的角色或手牌来发动。", tw: "點有起動效果的角色或手牌來發動。", en: "Tap a character or hand card that has an activate effect." },
-  guideArrange: { zh: "攻击前可以调整 1 次战区位置，或直接开始攻击。", tw: "攻擊前可以調整 1 次戰區位置，或直接開始攻擊。", en: "Before attacks, adjust battle positions once, or start attacking." },
-  guideBattle: { zh: "点打得到的角色，或空位的破绽。先锋先打，再侧翼，再后卫。", tw: "點打得到的角色，或空位的破綻。先鋒先打，再側翼，再後衛。", en: "Tap a reachable character, or an empty weakness. Front first, then wings, then back." },
+  guideArrange: { zh: "戰鬥前可調整 1 次戰區位置；不想調就按「開始攻擊」。", tw: "戰鬥前可調整 1 次戰區位置；不想調就按「開始攻擊」。", en: "You may rearrange your battle line once, or start attacking right away." },
+  guideBattle: { zh: "點亮起的敵方角色或空位破綻來攻擊。先鋒先打，再到側翼、後衛。", tw: "點亮起的敵方角色或空位破綻來攻擊。先鋒先打，再到側翼、後衛。", en: "Tap a highlighted enemy or an empty weakness. Front first, then wings, then back." },
   guideWing: { zh: "两个侧翼都有角色。选择哪一侧先攻击。", tw: "兩個側翼都有角色。選擇哪一側先攻擊。", en: "Both wings have a character. Choose which one attacks first." },
   guideAir: { zh: "这张有空袭。要打这个角色，还是把这个位置当破绽？", tw: "這張有空襲。要打這個角色，還是把這個位置當破綻？", en: "This card has Air Strike. Fight the character, or treat the zone as a weakness?" },
-  guideDiscard: { zh: "手牌多于 9 张时，点一张弃掉。", tw: "手牌多於 9 張時，點一張棄掉。", en: "If you have more than 9 cards, tap one to discard." },
-  guideCounter: { zh: "对手号召或攻击时，可以从手牌应对。没有就按完成。", tw: "對手號召或攻擊時，可以從手牌應對。沒有就按完成。", en: "When the opponent calls or attacks, you may counter from hand. If not, tap Done." },
+  guideDiscard: { zh: "手牌超過 9 張，點一張棄掉，直到剩 9 張。", tw: "手牌超過 9 張，點一張棄掉，直到剩 9 張。", en: "Over 9 cards in hand: tap one to discard until you have 9." },
+  guideCounter: { zh: "對手號召或攻擊時可從手牌應對；沒有能出的牌就按「應對完成」。", tw: "對手號召或攻擊時可從手牌應對；冇牌可出就按「應對完成」。", en: "When the opponent calls or attacks you may counter from hand. No counter? Tap Counter done." },
   guideFx: { zh: "先选「发动」或「不发动」。有多个目标时，再拣是哪一张。", tw: "先選「發動」或「不發動」。有多個目標時，再揀是哪一張。", en: "Choose Use it or Skip. If there are several targets, pick one next." },
   guideDone: { zh: "这一局结束了。可以再来一局，或自己开一般对战。", tw: "這一局結束了。可以再來一局，或自己開一般對戰。", en: "This duel is over. Rematch, or start a normal duel." },
   botNormal: { zh: "普通", tw: "普通", en: "Normal" },
@@ -1865,6 +1950,11 @@ const DUEL_TEXT = {
   pvpScore: { zh: "双人 玩家1 {a}胜 · 玩家2 {b}胜", tw: "雙人 玩家1 {a}勝 · 玩家2 {b}勝", en: "Players {a}–{b}" },
   noRecord: { zh: "还没有对战记录", tw: "還沒有對戰記錄", en: "No duels yet" },
   recordLine: { zh: "{when} {mode} {winner} 获胜", tw: "{when} {mode} {winner} 獲勝", en: "{when} {mode} {winner} wins" },
+  seedCommit: { zh: "种子承诺 {hash}…：本局牌序与每次抽牌由种子推导，结束公开种子可验证。", tw: "種子承諾 {hash}…：本局牌序與每次抽牌由種子推導，結束公開種子可驗證。", en: "Seed commitment {hash}…: deck order and draws derive from this seed; revealed at the end." },
+  seedReveal: { zh: "本局种子 {seed}（承诺校验 {ok}）", tw: "本局種子 {seed}（承諾校驗 {ok}）", en: "Seed {seed} (commit {ok})" },
+  seedSaved: { zh: "种子已加密存入本机种子库（共 {n} 局）", tw: "種子已加密存入本機種子庫（共 {n} 局）", en: "Seed encrypted into the local seed vault ({n} duels)" },
+  seedTick: { zh: "✓ 一致", tw: "✓ 一致", en: "✓ match" },
+  seedCross: { zh: "✗ 不一致", tw: "✗ 不一致", en: "✗ mismatch" },
   title: { zh: "对战", tw: "對戰", en: "Duel" },
   ready: { zh: "我准备好了", tw: "我準備好了", en: "I'm ready" },
   handoff: { zh: "请交给{name}", tw: "請交給{name}", en: "Pass to {name}" },
@@ -1934,22 +2024,24 @@ const DUEL_TEXT = {
   mulligan1: { zh: "玩家 1 调整完。请交给玩家 2。", tw: "玩家 1 調整完。請交給玩家 2。", en: "Player 1 is done. Pass to Player 2." },
   mulligan2: { zh: "玩家 2 调整完。请交给{name}开始回合。", tw: "玩家 2 調整完。請交給{name}開始回合。", en: "Player 2 is done. Pass to {name} to start the turn." },
   orderTitle: { zh: "决定先后攻", tw: "決定先後攻", en: "Choose turn order" },
-  orderMethod: { zh: "用猜拳，或各选一个数字。赢的人，或数字较大的人，可以选择先攻或后攻。打和就再来，直到分出胜负。", tw: "用猜拳，或各選一個數字。贏的人，或數字較大的人，可以選擇先攻或後攻。打和就再來，直到分出勝負。", en: "Use rock-paper-scissors, or each pick a number. The winner, or the higher number, chooses to go first or second. A tie is played again until someone wins." },
+  orderMethod: { zh: "用猜拳，或掷骰子比点数。赢的人，或点数较大的人，可以选择先攻或后攻。打和就再来，直到分出胜负。", tw: "用猜拳，或擲骰子比點數。贏的人，或點數較大的人，可以選擇先攻或後攻。打和就再來，直到分出勝負。", en: "Use rock-paper-scissors, or roll dice for a higher total. The winner chooses to go first or second. A tie is played again until someone wins." },
   orderRps: { zh: "猜拳", tw: "猜拳", en: "Rock-paper-scissors" },
   orderNum: { zh: "数字", tw: "數字", en: "Number" },
   orderRock: { zh: "石头", tw: "石頭", en: "Rock" },
   orderScissors: { zh: "剪刀", tw: "剪刀", en: "Scissors" },
   orderPaper: { zh: "布", tw: "布", en: "Paper" },
   orderPickRps: { zh: "{name}，出石头、剪刀或布。对方暂时看不到。", tw: "{name}，出石頭、剪刀或布。對方暫時看不到。", en: "{name}, choose rock, scissors, or paper. The other side cannot see it yet." },
-  orderPickNum: { zh: "{name}，选一个 1 到 10 的数字。数字较大的赢。对方暂时看不到。", tw: "{name}，選一個 1 到 10 的數字。數字較大的贏。對方暫時看不到。", en: "{name}, pick a number from 1 to 10. The higher number wins. The other side cannot see it yet." },
   orderPass: { zh: "请交给{name}。不要看刚才选的。", tw: "請交給{name}。不要看剛才選的。", en: "Pass to {name}. Do not look at the last choice." },
   orderRevealRps: { zh: "{a} 出{aPick}，{b} 出{bPick}。", tw: "{a} 出{aPick}，{b} 出{bPick}。", en: "{a} played {aPick}. {b} played {bPick}." },
-  orderRevealNum: { zh: "{a} 选 {aPick}，{b} 选 {bPick}。", tw: "{a} 選 {aPick}，{b} 選 {bPick}。", en: "{a} picked {aPick}. {b} picked {bPick}." },
   orderTie: { zh: "打和，再来一次。", tw: "打和，再來一次。", en: "Tie. Play again." },
   orderWin: { zh: "{name} 赢了，请选择先攻或后攻。", tw: "{name} 贏了，請選擇先攻或後攻。", en: "{name} won. Choose to go first or second." },
   orderAgain: { zh: "再来一次", tw: "再來一次", en: "Play again" },
   orderFirst: { zh: "先攻", tw: "先攻", en: "Go first" },
   orderSecond: { zh: "后攻", tw: "後攻", en: "Go second" },
+  orderDice: { zh: "掷骰子", tw: "擲骰子", en: "Roll dice" },
+  orderDicePick: { zh: "{name}，掷两颗骰子，点数大的赢。对方暂时看不到。", tw: "{name}，擲兩顆骰子，點數大的贏。對方暫時看不到。", en: "{name}, roll two dice. The higher total wins. The other side cannot see it yet." },
+  orderRoll: { zh: "掷骰", tw: "擲骰", en: "Roll" },
+  orderRevealDice: { zh: "{a} 掷出 {aPick}，{b} 掷出 {bPick}。", tw: "{a} 擲出 {aPick}，{b} 擲出 {bPick}。", en: "{a} rolled {aPick}. {b} rolled {bPick}." },
   orderBotChose: { zh: "{name} 选择{side}。", tw: "{name} 選擇{side}。", en: "{name} chooses to {side}." },
   orderContinue: { zh: "开始调整手牌", tw: "開始調整手牌", en: "Start mulligan" },
   orderGo: { zh: "{name} 先攻。", tw: "{name} 先攻。", en: "{name} goes first." },
@@ -2068,10 +2160,118 @@ function langChips() {
 function shuffleIds(list) {
   const copy = list.slice();
   for (let index = copy.length - 1; index > 0; index -= 1) {
-    const swap = Math.floor(Math.random() * (index + 1));
+    const swap = Math.floor(rand() * (index + 1));
     [copy[index], copy[swap]] = [copy[swap], copy[index]];
   }
   return copy;
+}
+
+// ── 種子亂數層（seed-based RNG：可重現、可驗證、可加密存檔） ────────────────
+const SHA256_K = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+];
+
+function randomSeedHex() {
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== "undefined" && crypto.getRandomValues) crypto.getRandomValues(bytes);
+  else for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function sha256Hex(text) {
+  const bytes = [];
+  if (typeof TextEncoder !== "undefined") bytes.push(...new TextEncoder().encode(String(text)));
+  else {
+    const source = String(text);
+    for (let index = 0; index < source.length; index += 1) {
+      const code = source.charCodeAt(index);
+      if (code < 0x80) bytes.push(code);
+      else if (code < 0x800) bytes.push(0xc0 | (code >> 6), 0x80 | (code & 63));
+      else bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 63), 0x80 | (code & 63));
+    }
+  }
+  const bitLength = bytes.length * 8;
+  bytes.push(0x80);
+  while (bytes.length % 64 !== 56) bytes.push(0);
+  const high = Math.floor(bitLength / 0x100000000);
+  const low = bitLength >>> 0;
+  bytes.push((high >>> 24) & 255, (high >>> 16) & 255, (high >>> 8) & 255, high & 255,
+    (low >>> 24) & 255, (low >>> 16) & 255, (low >>> 8) & 255, low & 255);
+  const state = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const rotr = (value, count) => (value >>> count) | (value << (32 - count));
+  for (let offset = 0; offset < bytes.length; offset += 64) {
+    const words = new Array(64).fill(0);
+    for (let index = 0; index < 16; index += 1) {
+      words[index] = ((bytes[offset + index * 4] << 24) | (bytes[offset + index * 4 + 1] << 16) | (bytes[offset + index * 4 + 2] << 8) | bytes[offset + index * 4 + 3]) >>> 0;
+    }
+    for (let index = 16; index < 64; index += 1) {
+      const w15 = words[index - 15];
+      const w2 = words[index - 2];
+      const s0 = (rotr(w15, 7) ^ rotr(w15, 18) ^ (w15 >>> 3)) >>> 0;
+      const s1 = (rotr(w2, 17) ^ rotr(w2, 19) ^ (w2 >>> 10)) >>> 0;
+      words[index] = (words[index - 16] + s0 + words[index - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = state;
+    for (let index = 0; index < 64; index += 1) {
+      const s1 = (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) >>> 0;
+      const choose = ((e & f) ^ (~e & g)) >>> 0;
+      const temp1 = (h + s1 + choose + SHA256_K[index] + words[index]) >>> 0;
+      const s0 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) >>> 0;
+      const majority = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
+      const temp2 = (s0 + majority) >>> 0;
+      h = g; g = f; f = e; e = (d + temp1) >>> 0; d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+    }
+    const sums = [a, b, c, d, e, f, g, h];
+    for (let index = 0; index < 8; index += 1) state[index] = (state[index] + sums[index]) >>> 0;
+  }
+  return state.map((value) => value.toString(16).padStart(8, "0")).join("");
+}
+
+function seedWords(hex) {
+  const words = [0x811c9dc5, 0x01000193, 0x9e3779b9, 0x85ebca6b];
+  for (let index = 0; index < hex.length; index += 1) {
+    const value = parseInt(hex[index], 16) || 0;
+    words[0] = Math.imul(words[0] ^ value, 0x01000193) >>> 0;
+    words[1] = Math.imul((words[1] + value + index) >>> 0, 0x85ebca6b) >>> 0;
+    words[2] = Math.imul(words[2] ^ ((value << 5) + index), 0xc2b2ae35) >>> 0;
+    words[3] = Math.imul((words[3] + value * 7 + index) >>> 0, 0x27d4eb2f) >>> 0;
+  }
+  return words;
+}
+
+function sfc32Step(state) {
+  let [a, b, c, d] = state;
+  const mixed = (((a + b) >>> 0) + d) >>> 0;
+  d = (d + 1) >>> 0;
+  a = (b ^ (b >>> 9)) >>> 0;
+  b = (c + (c << 3)) >>> 0;
+  c = (((c << 21) | (c >>> 11)) >>> 0);
+  c = (c + mixed) >>> 0;
+  state[0] = a; state[1] = b; state[2] = c; state[3] = d;
+  return mixed / 4294967296;
+}
+
+function rngSeedState(seedHex) {
+  const state = seedWords(String(seedHex || ""));
+  for (let index = 0; index < 16; index += 1) sfc32Step(state);
+  return state;
+}
+
+function makeRng(seedHex) {
+  const state = rngSeedState(seedHex);
+  return () => sfc32Step(state);
+}
+
+function rand() {
+  if (duel?.rngState) return sfc32Step(duel.rngState);
+  return Math.random();
 }
 
 function cardLevel(card) {
@@ -2921,7 +3121,7 @@ function looseGateOk(script, owner, unit) {
   const player = duel.players[owner];
   if (!player) return false;
   if (gate === "not-attacked") return !unit || !unit.attacked;
-  if (gate === "has-weakness") return player.timeline.length > 0;
+  if (gate === "has-weakness") return BATTLE_KEYS.some((key) => !player[key]);
   if (gate === "only-color") {
     const units = fieldUnits(player).filter((item) => !item.faceDown);
     return units.length > 0 && units.every((item) => cardById.get(item.id)?.attribute === script.gateColor);
@@ -3011,7 +3211,7 @@ function looseX(full, sign, scaled) {
   if (/number of your (?:opponent's )?characters on WING|number of your set cards/i.test(full)) return { amountFrom: "x-count", sign, scale: scaled ? 1000 : 1 };
   if (/X is the Lv/i.test(full)) return { amountFrom: "saved-lv", sign, scale: scaled ? 1000 : 1 };
   if (/number of your cards with 【/i.test(full)) return { amountFrom: "x-count", sign, scale: scaled ? 1000 : 1 };
-  if (/Power of the character this card is attached to/i.test(full)) return { amountFrom: "host-power", sign };
+  if (/Power(?: value)? of the character this card is attached to/i.test(full)) return { amountFrom: "host-power", sign };
   if (/value of Power increasing/i.test(full)) return { amountFrom: "raised", sign };
   return null;
 }
@@ -3084,7 +3284,7 @@ function consumeClause(text, full) {
     [/^you reveal 1 of your (?:opponent's cards|set cards) in (HAND|BASE)/i, (m) => ({ step: { op: /^HAND$/i.test(m[1]) ? "reveal-hand" : "show-set", revealOnly: true }, used: m[0].length })],
     [/^you cover (\d+) of (?:the |your opponent's )?characters?(.*)/i, (m) => ({ step: { op: "cover-unit", n: Number(m[1]), ...looseFilter(m[2] || "") }, used: m[0].length })],
     [/^you cover that character/i, (m) => ({ step: { op: "cover-that" }, used: m[0].length })],
-    [/^you cannot retreat any of your characters with Lv(\d+) or above/i, (m) => ({ step: { op: "lock-call", lvMin: Number(m[1]) }, used: m[0].length })],
+    [/^you cannot retreat any of your characters with Lv(\d+) or above(?: to call a character this turn)?/i, (m) => ({ step: { op: "lock-call", lvMin: Number(m[1]) }, used: m[0].length })],
     [/^you discard X of your cards in HAND/i, (m) => ({ step: { op: "discard-many", nFrom: "x", kind: "any" }, used: m[0].length })],
     [/^you remove 1 attaching card with Lv(\d+) from this card to your BASE/i, (m) => ({ step: { op: "detach-lv", lvExact: Number(m[1]) }, used: m[0].length })],
     [/^the player who has fewer characters on BATTLE than their opponent draws (\d+) cards?/i, (m) => ({ step: { op: "draw-fewer", n: Number(m[1]) }, used: m[0].length })],
@@ -3110,9 +3310,9 @@ function consumeClause(text, full) {
     [/^that character gets the ability 【([^】]+)】/i, (m) => ({ step: { op: "grant", name: m[1], onHost: true }, used: m[0].length })],
     [/^you prune all (.*?) (?:in|on) (BATTLE|BASE|HAND|RETREAT|VOID|the field|both field)/i, (m) => ({ step: { op: "prune-all", attaching: /attach/i.test(m[1]), side: /opponent/i.test(m[1]) ? "foe" : (/both/i.test(m[2]) ? "both" : "self"), zone: looseZoneWord(m[2]), ...looseFilter(m[1]) }, used: m[0].length })],
     [/^you place all (.*?) from (RETREAT|VOID|HAND) (?:back )?(?:in|on)?to (?:your opponent's |your )?(RETREAT|VOID|HAND)/i, (m) => ({ step: { op: "shift-all", side: /opponent/i.test(m[1]) ? "foe" : "self", from: looseZoneWord(m[2]), to: looseZoneWord(m[3]), ...looseFilter(m[1]) }, used: m[0].length })],
-    [/^you prune (\d+) of (your opponent's|your) (.*?) (?:in|on) (BATTLE|BASE|HAND|RETREAT|VOID|the field)/i, (m) => {
+    [/^you prune (\d+) of (your opponent's|your) (.*?) (?:in|on) (BATTLE|BASE|HAND|RETREAT|VOID|the field)((?: with Power X or below)?)/i, (m) => {
       const many = Number(m[1]) > 1 && !/opponent/i.test(m[2]) && looseZoneWord(m[4]) === "retreat";
-      return { step: { op: many ? "prune-many" : "prune", n: Number(m[1]), side: /opponent/i.test(m[2]) ? "foe" : "self", zone: looseZoneWord(m[4]), ...looseFilter(m[3]), savePower: /pruned/i.test(full) }, used: m[0].length };
+      return { step: { op: many ? "prune-many" : "prune", n: Number(m[1]), side: /opponent/i.test(m[2]) ? "foe" : "self", zone: looseZoneWord(m[4]), ...looseFilter(`${m[3]}${m[5] || ""}`), savePower: /pruned/i.test(full) }, used: m[0].length };
     }],
     [/^you retreat this card on WING and one other character with R(\d+) or above on your WING/i, (m) => ({ step: { op: "retreat-wing", rangeMin: Number(m[1]) }, used: m[0].length })],
     [/^you retreat this card(?! on WING)(?: (?:in|on) (?:the field|BATTLE|BASE|HAND|RETREAT|VOID))?/i, (m) => ({ step: { op: "retreat-self" }, used: m[0].length })],
@@ -3123,7 +3323,7 @@ function consumeClause(text, full) {
     [/^you move 1 of your characters with the highest Lv and 1 of your opponent's characters with the lowest Lv from BATTLE back to their own HAND/i, (m) => ({ step: { op: "bounce-pair" }, used: m[0].length })],
     [/^you move 1 of your (?!opponent)(.+?) from VOID back to the top of your deck/i, (m) => ({ step: { op: "to-top", from: "void", ...looseFilter(m[1]) }, used: m[0].length })],
     [/^you move (\d+) of (your opponent's|your) (.*?) from HAND back to the bottom of (?:your |their )?deck/i, (m) => ({ step: { op: "to-bottom", n: Number(m[1]), from: "hand", ...looseFilter(m[3]) }, used: m[0].length })],
-    [/^you move that character back to the bottom/i, (m) => ({ step: { op: "foe-bottom" }, used: m[0].length })],
+    [/^you move that character back to the bottom(?: of (?:your|their|your opponent's) deck)?/i, (m) => ({ step: { op: "foe-bottom" }, used: m[0].length })],
     [/^you reveal 1 of your (red|blue|green|yellow|orange|purple) characters in HAND/i, (m) => ({ step: { op: "reveal-own", color: FX_COLOR[m[1].toLowerCase()] }, used: m[0].length })],
     [/^you place all your cards from HAND face down into your BASE/i, (m) => ({ step: { op: "set-hand" }, used: m[0].length })],
     [/^you discard the bottom X cards of each player's deck/i, (m) => ({ step: { op: "mill-bottom", each: true }, used: m[0].length })],
@@ -3176,7 +3376,7 @@ function consumeClause(text, full) {
     [/^you retreat that target/i, (m) => ({ step: { op: "retreat-unit", side: "foe", zone: "battle", target: true }, used: m[0].length })],
     [/^you retreat that character/i, (m) => ({ step: { op: "retreat-unit", side: "foe", zone: "battle", focus: true }, used: m[0].length })],
     [/^you prune that opponent's character/i, (m) => ({ step: { op: "prune-focus" }, used: m[0].length })],
-    [/^you prune that character/i, (m) => ({ step: { op: "prune-self", hostOnly: true }, used: m[0].length })],
+    [/^you prune that character/i, (m) => ({ step: /character this card is attached to/i.test(full) ? { op: "prune-self", hostOnly: true } : { op: "prune-moved" }, used: m[0].length })],
     [/^you retreat up to (\d+) of (your opponent's|your) (.*?) (?:in|on) (BATTLE|BASE|the field|FIELD)/i, (m) => ({ step: { op: "retreat-unit", n: Number(m[1]), side: /opponent/i.test(m[2]) ? "foe" : "self", zone: looseZoneWord(m[4]), ...looseFilter(m[3]) }, used: m[0].length })],
     [/^you retreat all the attaching cards/i, (m) => ({ step: { op: "clear-attach", all: true }, used: m[0].length })],
     [/^you place that character (?:back )?into your (field|BATTLE|BASE)/i, (m) => ({ step: { op: "play-from", from: "retreat", to: looseZoneWord(m[1]), focus: true }, used: m[0].length })],
@@ -3192,9 +3392,9 @@ function consumeClause(text, full) {
     const made = build(match);
     if (made) return made;
   }
-  const stat = source.match(/^((?:this card|that character|that your character|both of this card and that character|all [\w' ]+?characters[\w' 【】]*?|\d+ of [\w' 【】]+?characters[\w' 【】]*?|your opponent's character[\w' 【】]*?|your character[\w' 【】]*?)(?: (?:in|on) (?:the field|BATTLE|BASE|HAND|WING|FRONT|BACK))?) gets? (Power|R|Lv)\s*([+-])(\d+|X)(000)?/i);
+  const stat = source.match(/^((?:this card|that character|that your character|both of this card and that character|all [\w' ]+?characters[\w' 【】]*?|\d+ of [\w' 【】]+?characters[\w' 【】]*?|your opponent's character[\w' 【】]*?|your character[\w' 【】]*?)(?: (?:in|on) (?:the field|BATTLE|BASE|HAND|WING|FRONT|BACK))?) gets? (Power|R|Lv)\s*([+-]?)(\d+|X)(000)?/i);
   if (stat) {
-    const sign = stat[3] === "-" ? -1 : 1;
+    const sign = stat[3] === "+" ? 1 : stat[3] === "-" ? -1 : (stat[4] === "X" ? -1 : 1);
     const scaled = !!stat[5];
     const numeric = stat[4] === "X" ? null : sign * Number(stat[4]) * (scaled ? 1000 : 1);
     const variable = stat[4] === "X" ? looseX(full, sign, scaled) : null;
@@ -3338,7 +3538,7 @@ function looseParse(raw) {
       text = text.slice(chosen[0].length);
     }
     if (!text) break;
-    const branched = text.match(/^if you do and ([^,]+),\s*/i);
+    const branched = text.match(/^if (?:you|they) do and ([^,]+),\s*/i);
     if (branched) {
       const gate = looseGate(branched[1]);
       if (gate) {
@@ -3683,7 +3883,7 @@ function canCounterCall(card, owner) {
     }
     return false;
   }
-  if (duel && owner != null && liveParts({ id: card.id, owner, inHand: true, uid: `hand:${owner}:${card.id}`, area: "hand", key: "hand" }, "flag").flags.counter) return true;
+  if (duel && card && owner != null && liveParts({ id: card.id, owner, inHand: true, uid: `hand:${owner}:${card.id}`, area: "hand", key: "hand" }, "flag").flags.counter) return true;
   return /may be called in COUNTER PHASE or COUNTER STEP/i.test(text);
 }
 
@@ -4304,6 +4504,23 @@ function slotName(slot) {
   return slot.area === "base" ? dt("zoneBase") : moveSlotLabel(slot.key);
 }
 
+function autoPickIndex(options) {
+  const play = options.findIndex((opt) => !opt.pass);
+  const pass = options.findIndex((opt) => opt.pass);
+  return play >= 0 ? play : (pass >= 0 ? pass : 0);
+}
+
+function scheduleBotFxPick(kind, index) {
+  if (!duel) return;
+  duel.pending.autoPick = index;
+  setTimeout(() => {
+    if (!duel || duel.pending?.type !== kind || duel.pending.autoPick !== index) return;
+    if (!duel.pending.options || !duel.pending.options[index]) return;
+    pickFx(index);
+    renderDuel();
+  }, 750);
+}
+
 function askOptions(job, options) {
   const card = cardById.get(job.script.cardId);
   duel.pending = {
@@ -4312,6 +4529,7 @@ function askOptions(job, options) {
     cardId: job.script.cardId,
     text: dt("fxPick", { card: cardLabel(card) }),
   };
+  if (duel.mode === "bot" && job.owner === 1) scheduleBotFxPick("effect", autoPickIndex(options));
   return "wait";
 }
 
@@ -5763,6 +5981,27 @@ function runPruneFocus(job) {
   return "ok";
 }
 
+function runPruneMoved(job) {
+  let found = findByUid(job.context.movedUid);
+  if (!found?.unit) {
+    const focused = focusFieldUnit(job);
+    found = focused?.ref ? findByUid(focused.ref.uid) : null;
+  }
+  if (!found?.unit || immuneAgainst(found.unit)) {
+    duelLog(dt("fxNone"));
+    return "ok";
+  }
+  const id = found.unit.id;
+  voidAttachments(found.unit, job);
+  if (found.key === "base") found.player.base.splice(found.index, 1);
+  else found.player[found.key] = null;
+  found.player.void.push(id);
+  watchVoid(id, found.playerIndex, found.area, job);
+  markOnce(job);
+  duelLog(dt("fxPrune", { card: fxNo(job), target: idNo(id) }));
+  return "ok";
+}
+
 function noteBase(playerIndex, unit) {
   if (!duel || playerIndex == null) return;
   queueWatch("base-up", unit?.id, playerIndex);
@@ -5946,7 +6185,7 @@ function runRevealHand(job) {
     duelLog(dt("fxNone"));
     return "fail";
   }
-  const id = foe.hand[Math.floor(Math.random() * foe.hand.length)];
+  const id = foe.hand[Math.floor(rand() * foe.hand.length)];
   job.context.savedLv = cardLevel(cardById.get(id));
   job.context.shownId = id;
   markOnce(job);
@@ -6491,6 +6730,7 @@ function runStep(job, step) {
   if (step.op === "attach-retreat") return runAttachRetreat(job, step);
   if (step.op === "attach-self") return runAttachSelf(job, step);
   if (step.op === "prune-focus") return runPruneFocus(job);
+  if (step.op === "prune-moved") return runPruneMoved(job);
   if (step.op === "retreat-unit" && step.target && duel.strike?.targetKey) {
     const key = duel.strike.targetKey;
     const unit = duel.players[1 - job.owner][key];
@@ -6589,7 +6829,7 @@ function runStep(job, step) {
   }
   const canPass = mayPass(job, step);
   if (step.random) {
-    applyRef(job, step, refs[Math.floor(Math.random() * refs.length)]);
+    applyRef(job, step, refs[Math.floor(rand() * refs.length)]);
     markOnce(job);
     return "ok";
   }
@@ -7017,7 +7257,7 @@ function wingOrderMarkup() {
   if (duel.pending?.type !== "wing-order") return "";
   const buttons = ["wing0", "wing1"].map((key) => {
     const card = cardById.get(me()[key]?.id);
-    const face = card && artSrc(card) ? `<img src="${escapeHtml(artSrc(card))}" alt="">` : "";
+    const face = card && artThumb(card) ? `<img src="${escapeHtml(artThumb(card))}" alt="">` : "";
     const name = card ? `${moveSlotLabel(key)} · ${card.card_no}` : moveSlotLabel(key);
     return `<button type="button" class="primary-btn" data-duel-wing="${key}">${face}${escapeHtml(name)}</button>`;
   }).join("");
@@ -7027,7 +7267,7 @@ function wingOrderMarkup() {
 function lookCardMarkup(opt, index) {
   const id = duel.fx?.[0]?.looked?.[opt.lookAt];
   const faceCard = id ? cardById.get(id) : null;
-  const face = faceCard && artSrc(faceCard) ? `<img src="${escapeHtml(artSrc(faceCard))}" alt="">` : "";
+  const face = faceCard && artThumb(faceCard) ? `<img src="${escapeHtml(artThumb(faceCard))}" alt="">` : "";
   const name = faceCard ? `${faceCard.card_no} ${cardName(faceCard)}` : idNo(id);
   const feature = faceCard ? cardFeature(faceCard) : "";
   const caption = `<span>${escapeHtml(name)}</span>${feature ? `<small>${escapeHtml(feature)}</small>` : ""}<b>${escapeHtml(opt.label)}</b>`;
@@ -7043,6 +7283,7 @@ function noticeMarkup() {
 
 function effectAskMarkup() {
   if (duel.pending?.type !== "effect" && duel.pending?.type !== "acti-pick") return "";
+  if (duel.mode === "bot" && duel.pending?.autoPick != null) return "";
   const card = cardById.get(duel.pending.cardId);
   const options = duel.pending.options || [];
   if (duel.pending.look) {
@@ -7056,7 +7297,7 @@ function effectAskMarkup() {
     }
     const id = opt.look || opt.ref?.id;
     const faceCard = id ? cardById.get(id) : null;
-    const face = faceCard && artSrc(faceCard) ? `<img src="${escapeHtml(artSrc(faceCard))}" alt="">` : "";
+    const face = faceCard && artThumb(faceCard) ? `<img src="${escapeHtml(artThumb(faceCard))}" alt="">` : "";
     return `<button type="button" class="${opt.pass ? "ghost-btn" : "primary-btn"}" data-duel-fx="${index}">${face}${escapeHtml(opt.label)}</button>`;
   }).join("");
   return `<div class="duel-ask is-wide">${askFace(card)}<p>${escapeHtml(duel.pending.text || "")}</p><div class="duel-ask-actions">${buttons}</div></div>`;
@@ -7265,33 +7506,46 @@ function duelLog(text) {
   duel.log = duel.log.slice(0, 24);
 }
 
-function startDuel(source, mode, guide) {
+function startDuel(source, mode, guide, packs) {
   const guided = !!guide;
   const versusBot = mode === "bot" || guided;
-  const trial = { ids: trialCharacterIds(), impact: null, name: dt("cpuTrial"), used: "trial" };
-  const player = guided ? trial : playerPack();
-  const cpu = guided ? { ids: trialCharacterIds(), impact: null, name: dt("cpuTrial"), used: "trial" } : cpuPack();
   sandboxPast = [];
+  const seed = randomSeedHex();
   duel = {
     uid: 0, serial: 1,
-    players: [makeDuelPlayer("玩家 1", player.ids, player.impact), makeDuelPlayer(versusBot ? "CPU" : "玩家 2", cpu.ids, cpu.impact)],
-    playerDeck: player.name,
-    cpuDeck: cpu.name,
+    players: [],
+    seed,
+    seedCommit: sha256Hex(seed),
+    seedSettled: false,
+    rngState: rngSeedState(seed),
+    playerDeck: "",
+    cpuDeck: "",
     turn: 0, phase: "order", mulligan: 0, mulliganPick: [],
-    order: { method: "", picks: [null, null], seat: 0, reveal: false, pass: false },
+    order: { method: "rps", picks: [null, null], seat: 0, reveal: false, pass: false },
     calls: 0, deployed: false, arranged: false, arranging: false,
     opening: true, battleQueue: [], battleAt: 0, pending: null, winner: null, fx: [], fxAfter: null, strike: null, wingChosen: false,
     handoffNext: "",
     mode: versusBot ? "bot" : "pvp",
     source: "menu",
-    difficulty: versusBot ? (guided ? "normal" : botLevel) : "",
+    difficulty: "normal",
     guide: guided,
+    guideOff: false,
+    packs: packs || null,
     recorded: false,
     clock: guided || !matchMinutes ? null : { limit: matchMinutes, left: [matchMinutes * 30 * 1000, matchMinutes * 30 * 1000], running: null, stamp: performance.now() },
     draw: false,
-    log: [guided ? dt("guideLog") : dt("trialLog")],
+    log: [],
   };
+  const trial = { ids: trialCharacterIds(), impact: null, name: dt("cpuTrial"), used: "trial" };
+  const player = guided ? trial : (packs?.player || playerPack());
+  const cpu = guided ? { ids: trialCharacterIds(), impact: null, name: dt("cpuTrial"), used: "trial" } : (packs?.cpu || cpuPack());
+  duel.playerDeck = player.name;
+  duel.cpuDeck = cpu.name;
+  duel.log = [guided ? dt("guideLog") : dt("trialLog")];
+  duel.players = [makeDuelPlayer("玩家 1", player.ids, player.impact), makeDuelPlayer(versusBot ? "CPU" : "玩家 2", cpu.ids, cpu.impact)];
+  duel.log.unshift(dt("seedCommit", { hash: duel.seedCommit.slice(0, 16) }));
   if (!guided && player.used === "builder") duel.log.unshift(dt("builtLog"));
+  chooseOrderMethod("rps");
 }
 
 function me() { return duel.players[duel.turn]; }
@@ -7331,6 +7585,11 @@ function drawCards(player, count) {
   const drawn = [];
   for (let index = 0; index < count && player.library.length; index += 1) drawn.push(player.library.shift());
   player.hand.push(...drawn);
+  if (duel && drawn.length) {
+    duel.drawIndex = (duel.drawIndex || 0) + 1;
+    duel.drawSeeds = duel.drawSeeds || [];
+    duel.drawSeeds.push(sha256Hex(`${duel.seed}:draw:${duel.drawIndex}`).slice(0, 16));
+  }
   return drawn.length;
 }
 
@@ -7435,12 +7694,14 @@ function finishMulligan() {
 }
 
 function rollOrder(method) {
-  if (method === "num") return 1 + Math.floor(Math.random() * 10);
-  return ["rock", "scissors", "paper"][Math.floor(Math.random() * 3)];
+  if (method === "dice") return [1 + Math.floor(rand() * 6), 1 + Math.floor(rand() * 6)];
+  return ["rock", "scissors", "paper"][Math.floor(rand() * 3)];
 }
 
+const PIPS = ["⚀", "⚁", "⚂", "⚃", "⚄", "⚅"];
+
 function orderPickLabel(method, value) {
-  if (method === "num") return String(value);
+  if (method === "dice") return Array.isArray(value) ? value.map((n) => PIPS[n - 1] || n).join(" ") : "";
   return dt(value === "rock" ? "orderRock" : value === "scissors" ? "orderScissors" : "orderPaper");
 }
 
@@ -7452,7 +7713,7 @@ function chooseOrderMethod(method) {
 function orderPick(value) {
   const order = duel.order;
   if (!order || order.reveal || order.pass) return;
-  order.picks[order.seat] = order.method === "num" ? Number(value) : value;
+  order.picks[order.seat] = order.method === "dice" ? rollOrder("dice") : value;
   if (duel.mode === "pvp" && order.seat === 0) {
     order.seat = 1;
     order.pass = true;
@@ -7466,12 +7727,14 @@ function revealOrder() {
   order.reveal = true;
   order.pass = false;
   const [a, b] = order.picks;
-  if (order.method === "num") order.winner = a === b ? null : (a > b ? 0 : 1);
-  else {
+  if (order.method === "dice") {
+    const sum = (v) => (Array.isArray(v) ? v[0] + v[1] : 0);
+    order.winner = sum(a) === sum(b) ? null : (sum(a) > sum(b) ? 0 : 1);
+  } else {
     const beat = { rock: "scissors", scissors: "paper", paper: "rock" };
     order.winner = a === b ? null : (beat[a] === b ? 0 : 1);
   }
-  if (order.winner === 1 && duel.mode === "bot") order.botFirst = Math.random() < 0.5;
+  if (order.winner === 1 && duel.mode === "bot") order.botFirst = rand() < 0.5;
   if (order.winner === 0 && duel.mode === "pvp") order.passChoose = true;
 }
 
@@ -7497,42 +7760,100 @@ function chooseOrderSeat(which) {
   duelLog(dt("orderGo", { name: playerName(duel.turn) }));
 }
 
+function orderSpinMarkup(method) {
+  const faces = method === "dice" ? ["⚀", "⚂", "⚄"] : ["✊", "✌️", "✋"];
+  return `<span class="order-anim" aria-hidden="true">${faces.map((face, index) => `<span class="order-anim-face" style="animation-delay:${(index * 0.34).toFixed(2)}s">${face}</span>`).join("")}</span>`;
+}
+
 function orderMarkup() {
   if (duel.phase !== "order" || !duel.order) return "";
   const order = duel.order;
-  if (!order.method) {
-    return `<div class="duel-cover"><p>${escapeHtml(dt("orderTitle"))}</p><p>${escapeHtml(dt("orderMethod"))}</p><div class="order-row"><button type="button" class="primary-btn" data-order-method="rps">${escapeHtml(dt("orderRps"))}</button><button type="button" class="primary-btn" data-order-method="num">${escapeHtml(dt("orderNum"))}</button></div></div>`;
-  }
+  if (order.method !== "rps") chooseOrderMethod("rps");
   if (order.pass) {
     return `<div class="duel-cover"><p>${escapeHtml(dt("orderPass", { name: playerName(order.seat) }))}</p><button type="button" class="primary-btn" data-order-ready="1">${escapeHtml(dt("ready"))}</button></div>`;
   }
   if (order.reveal) {
-    const line = dt(order.method === "num" ? "orderRevealNum" : "orderRevealRps", {
+    const spin = order.animShown ? "" : ((order.animShown = true), orderSpinMarkup(order.method));
+    const line = dt("orderRevealRps", {
       a: playerName(0),
       b: playerName(1),
       aPick: orderPickLabel(order.method, order.picks[0]),
       bPick: orderPickLabel(order.method, order.picks[1]),
     });
     if (order.winner == null) {
-      return `<div class="duel-cover"><p>${escapeHtml(line)}</p><p>${escapeHtml(dt("orderTie"))}</p><button type="button" class="primary-btn" data-order-again="1">${escapeHtml(dt("orderAgain"))}</button></div>`;
+      return `<div class="duel-cover">${spin}<p>${escapeHtml(line)}</p><p>${escapeHtml(dt("orderTie"))}</p><button type="button" class="primary-btn" data-order-again="1">${escapeHtml(dt("orderAgain"))}</button></div>`;
     }
     if (order.passChoose) {
-      return `<div class="duel-cover"><p>${escapeHtml(dt("orderPass", { name: playerName(order.winner) }))}</p><button type="button" class="primary-btn" data-order-ready="choose">${escapeHtml(dt("ready"))}</button></div>`;
+      return `<div class="duel-cover">${spin}<p>${escapeHtml(dt("orderPass", { name: playerName(order.winner) }))}</p><button type="button" class="primary-btn" data-order-ready="choose">${escapeHtml(dt("ready"))}</button></div>`;
     }
     if (duel.mode === "bot" && order.winner === 1) {
       const side = order.botFirst ? dt("orderFirst") : dt("orderSecond");
-      return `<div class="duel-cover"><p>${escapeHtml(line)}</p><p>${escapeHtml(dt("orderBotChose", { name: playerName(1), side }))}</p><button type="button" class="primary-btn" data-order-seat="${order.botFirst ? "first" : "second"}">${escapeHtml(dt("orderContinue"))}</button></div>`;
+      return `<div class="duel-cover">${spin}<p>${escapeHtml(line)}</p><p>${escapeHtml(dt("orderBotChose", { name: playerName(1), side }))}</p><button type="button" class="primary-btn" data-order-seat="${order.botFirst ? "first" : "second"}">${escapeHtml(dt("orderContinue"))}</button></div>`;
     }
-    return `<div class="duel-cover"><p>${escapeHtml(line)}</p><p>${escapeHtml(dt("orderWin", { name: playerName(order.winner) }))}</p><div class="order-row"><button type="button" class="primary-btn" data-order-seat="first">${escapeHtml(dt("orderFirst"))}</button><button type="button" class="primary-btn" data-order-seat="second">${escapeHtml(dt("orderSecond"))}</button></div></div>`;
+    return `<div class="duel-cover">${spin}<p>${escapeHtml(line)}</p><p>${escapeHtml(dt("orderWin", { name: playerName(order.winner) }))}</p><div class="order-row"><button type="button" class="primary-btn" data-order-seat="first">${escapeHtml(dt("orderFirst"))}</button><button type="button" class="primary-btn" data-order-seat="second">${escapeHtml(dt("orderSecond"))}</button></div></div>`;
   }
-  const hint = dt(order.method === "num" ? "orderPickNum" : "orderPickRps", { name: playerName(order.seat) });
-  const buttons = order.method === "num"
-    ? Array.from({ length: 10 }, (_, index) => `<button type="button" class="primary-btn" data-order-pick="${index + 1}">${index + 1}</button>`).join("")
-    : ["rock", "scissors", "paper"].map((id) => `<button type="button" class="primary-btn" data-order-pick="${id}">${escapeHtml(dt(id === "rock" ? "orderRock" : id === "scissors" ? "orderScissors" : "orderPaper"))}</button>`).join("");
-  return `<div class="duel-cover"><p>${escapeHtml(hint)}</p><div class="${order.method === "num" ? "order-grid" : "order-row"}">${buttons}</div></div>`;
+  const hint = dt("orderPickRps", { name: playerName(order.seat) });
+  const buttons = ["rock", "scissors", "paper"].map((id) => `<button type="button" class="primary-btn" data-order-pick="${id}">${escapeHtml(dt(id === "rock" ? "orderRock" : id === "scissors" ? "orderScissors" : "orderPaper"))}</button>`).join("");
+  return `<div class="duel-cover"><p class="order-heading">${escapeHtml(dt("orderTitle"))}</p><p>${escapeHtml(hint)}</p><div class="order-row">${buttons}</div></div>`;
+}
+
+function startBotReplay(items) {
+  const keep = items.filter((line) => /發動|效果|抽|捨棄|攻擊|撤退|召喚|蓋放|破綻|勝|敗/.test(line)).slice(0, 12);
+  if (!duel || !keep.length) return;
+  stopBotReplay(true);
+  duel.botReplay = { items: keep, at: 0, speed: 1200, paused: false, timer: null };
+  showBotReplayStep();
+}
+
+function showBotReplayStep() {
+  const r = duel?.botReplay;
+  if (!r) return;
+  clearTimeout(r.timer);
+  if (r.at >= r.items.length) {
+    renderDuel();
+    r.timer = setTimeout(() => {
+      if (duel?.botReplay === r) { duel.botReplay = null; renderDuel(); }
+    }, 1600);
+    return;
+  }
+  renderDuel();
+  r.timer = setTimeout(() => {
+    const live = duel?.botReplay;
+    if (live !== r || r.paused) return;
+    r.at += 1;
+    showBotReplayStep();
+  }, r.speed);
+}
+
+function stopBotReplay(keepState) {
+  const r = duel?.botReplay;
+  if (!r) return;
+  clearTimeout(r.timer);
+  if (!keepState) duel.botReplay = null;
+}
+
+function botReplayMarkup() {
+  const r = duel?.botReplay;
+  if (!r) return "";
+  const item = r.at < r.items.length ? r.items[r.at] : (r.items[r.items.length - 1] || "");
+  const shown = Math.min(r.at + 1, r.items.length);
+  return `<section class="bot-replay" aria-live="polite">
+    <header class="bot-replay-head"><strong>電腦行動</strong><span class="bot-replay-count">${shown}/${r.items.length}</span></header>
+    <p class="bot-replay-line">${escapeHtml(item)}</p>
+    <div class="bot-replay-actions">
+      <button type="button" class="ghost-btn" data-bot-replay="${r.paused ? "resume" : "pause"}">${r.paused ? "繼續" : "暫停"}</button>
+      <button type="button" class="ghost-btn" data-bot-replay="fast">${r.speed <= 600 ? "慢速" : "加速"}</button>
+      <button type="button" class="ghost-btn" data-bot-replay="skip">跳過</button>
+    </div>
+  </section>`;
 }
 
 function beginTurn() {
+  if (duel.mode === "bot" && duel.turn === 0 && duel.botMark != null) {
+    const fresh = duel.log.slice(0, Math.max(0, duel.log.length - duel.botMark)).reverse();
+    duel.botMark = null;
+    startBotReplay(fresh);
+  }
   duel.phase = "action";
   duel.calls = 0;
   duel.deployed = false;
@@ -8059,6 +8380,7 @@ function afterFight(next) {
 
 function toHandoff() {
   if (duel.winner !== null) return;
+  if (duel.mode === "bot" && duel.turn === 0 && duel.botMark == null) duel.botMark = duel.log.length;
   if (!duel.endingWatch) {
     duel.endingWatch = true;
     queueWatch("turn-end");
@@ -8224,6 +8546,7 @@ function beginActi(place, mode) {
     cardId: options[0].script.cardId,
     options: options.map((opt) => ({ ...opt, look: opt.labelId || opt.script.cardId, label: cardLabel(cardById.get(opt.labelId || opt.script.cardId)) })),
   };
+  if (duel.mode === "bot" && options[0].owner === 1) scheduleBotFxPick("acti-pick", 0);
 }
 
 function onHand(index) {
@@ -8245,7 +8568,7 @@ function onHand(index) {
     return;
   }
   if (duel.phase !== "action" && duel.phase !== "discard") return;
-  if ((duel.pending?.type === "acti" || !duel.pending) && actiOptionsFor({ hand: index }).length) {
+  if (duel.phase === "action" && (duel.pending?.type === "acti" || !duel.pending) && actiOptionsFor({ hand: index }).length) {
     beginActi({ hand: index });
     return;
   }
@@ -8367,7 +8690,7 @@ function onBase(index) {
 function duelThumb(id, faceDown, mine, unit) {
   if (faceDown && !mine) return `<div class="duel-back"></div>`;
   const card = cardById.get(id);
-  const art = artSrc(card) ? `<img src="${escapeHtml(artSrc(card))}" alt="" draggable="false">` : `<div class="duel-back"></div>`;
+  const art = artThumb(card) ? `<img src="${escapeHtml(artThumb(card))}" alt="" draggable="false">` : `<div class="duel-back"></div>`;
   const printed = cardPower(card);
   const power = unit && !faceDown ? unitPower(unit) : printed;
   const tone = unit && !faceDown && power > printed ? "is-up" : (unit && !faceDown && power < printed ? "is-down" : "");
@@ -8644,6 +8967,7 @@ function duelBook() {
 }
 
 function noteDuelResult() {
+  if (duel && !duel.seedSettled && (duel.winner !== null || duel.draw)) settleSeed();
   if (!duel || duel.draw || duel.winner === null || duel.recorded) return;
   duel.recorded = true;
   const book = duelBook();
@@ -8664,12 +8988,174 @@ function noteDuelResult() {
   localStorage.setItem("mhr_duel_record", JSON.stringify(book));
 }
 
+function bytesToB64(bytes) {
+  let binary = "";
+  bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+  return btoa(binary);
+}
+
+function b64ToBytes(text) {
+  const binary = atob(text);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+function webCrypto() {
+  return typeof crypto !== "undefined" && crypto?.subtle ? crypto : null;
+}
+
+async function seedVaultKey() {
+  let keyHex = localStorage.getItem("mhr_seed_key");
+  if (!keyHex || !/^[0-9a-f]{64}$/i.test(keyHex)) {
+    keyHex = randomSeedHex() + randomSeedHex();
+    localStorage.setItem("mhr_seed_key", keyHex);
+  }
+  const raw = new Uint8Array(keyHex.match(/../g).map((pair) => parseInt(pair, 16)));
+  return webCrypto().subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+async function saveSeedRecord(record) {
+  let vault = [];
+  try { vault = JSON.parse(localStorage.getItem("mhr_seed_vault") || "[]"); } catch (error) { vault = []; }
+  try {
+    if (!webCrypto()) throw new Error("no webcrypto");
+    const key = await seedVaultKey();
+    const iv = webCrypto().getRandomValues(new Uint8Array(12));
+    const cipher = await webCrypto().subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(record)));
+    vault.unshift({ v: 1, at: record.at, iv: bytesToB64(iv), ct: bytesToB64(new Uint8Array(cipher)) });
+  } catch (error) {
+    vault.unshift({ v: 1, at: record.at, plain: record });
+  }
+  vault = vault.slice(0, 50);
+  localStorage.setItem("mhr_seed_vault", JSON.stringify(vault));
+  return vault.length;
+}
+
+async function openSeedVault() {
+  let vault = [];
+  try { vault = JSON.parse(localStorage.getItem("mhr_seed_vault") || "[]"); } catch (error) { vault = []; }
+  const engine = webCrypto();
+  const key = engine ? await seedVaultKey() : null;
+  const rows = [];
+  for (const entry of vault) {
+    if (entry.plain) { rows.push({ ...entry.plain, decrypted: true }); continue; }
+    if (!key) { rows.push({ at: entry.at, locked: true }); continue; }
+    try {
+      const clear = await engine.subtle.decrypt({ name: "AES-GCM", iv: b64ToBytes(entry.iv) }, key, b64ToBytes(entry.ct));
+      rows.push({ ...JSON.parse(new TextDecoder().decode(clear)), decrypted: true });
+    } catch (error) { rows.push({ at: entry.at, corrupted: true }); }
+  }
+  return rows;
+}
+
+function settleSeed() {
+  if (!duel || duel.seedSettled) return;
+  const current = duel;
+  duel.seedSettled = true;
+  const ok = sha256Hex(duel.seed) === duel.seedCommit;
+  duelLog(dt("seedReveal", { seed: duel.seed, ok: dt(ok ? "seedTick" : "seedCross") }));
+  saveSeedRecord({ at: new Date().toISOString(), mode: duel.mode, winner: duel.winner, seed: duel.seed, commit: duel.seedCommit, draws: (duel.drawSeeds || []).length, trail: duel.drawSeeds || [] })
+    .then((count) => { if (duel === current && duel.seedSettled) duelLog(dt("seedSaved", { n: count })); })
+    .catch(() => {});
+}
+
+window.mhrSeed = {
+  commit: () => duel?.seedCommit || "",
+  current: () => (duel?.seedSettled ? duel.seed : ""),
+  hash: (seed) => sha256Hex(seed),
+  list: openSeedVault,
+  verify: async () => (await openSeedVault()).map((row) => ({ ...row, commitOk: row.commit ? sha256Hex(row.seed) === row.commit : null })),
+  clear: () => localStorage.removeItem("mhr_seed_vault"),
+};
+
 function duelStatsMarkup() {
   const book = duelBook();
   const rows = book.rows.length
     ? book.rows.map((row) => `<li>${escapeHtml(dt("recordLine", { when: row.at, mode: row.mode === "bot" ? dt("vsBot") : dt("vsHuman"), winner: row.winner }))}</li>`).join("")
     : `<li>${escapeHtml(dt("noRecord"))}</li>`;
   return `<div class="duel-stats"><b>${escapeHtml(dt("stats"))}</b><p>${escapeHtml(dt("botScore", book.bot))} · ${escapeHtml(dt("pvpScore", { a: book.pvp.p1, b: book.pvp.p2 }))}</p><ul>${rows}</ul></div>`;
+}
+
+let botPolicyFlags = [
+  { call: false, discard: false, attack: false, acti: false, mcts: false },
+  { call: false, discard: false, attack: false, acti: false, mcts: false },
+];
+
+function botPolicyOf(player) {
+  return botPolicyFlags[player?.index] || { call: false, discard: false, attack: false, acti: false, mcts: false };
+}
+
+function botMctsAttack(candidates) {
+  const base = duelSnapshot(duel);
+  const turn = duel.turn;
+  let best = null;
+  let bestScore = -Infinity;
+  for (const pick of candidates) {
+    duel = duelSnapshot(base);
+    duel.mctsDepth = 1;
+    try {
+      if (pick.skip) skipAttack();
+      else resolveAttack(pick.key);
+    } catch (error) {
+      continue;
+    }
+    let steps = 0;
+    while (steps < 60 && duel && duel.phase !== "over" && !(duel.fx?.length)) {
+      steps += 1;
+      try {
+        botAct();
+      } catch (error) {
+        break;
+      }
+    }
+    let score = -Infinity;
+    if (duel && duel.phase === "over") score = duel.winner === turn ? 1000 : duel.winner === null ? 0 : -1000;
+    else if (duel) score = (duel.players[turn].timeline.length - duel.players[1 - turn].timeline.length) * 20 + (duel.players[turn].base.length - duel.players[1 - turn].base.length) * 5 + (duel.players[turn].hand.length - duel.players[1 - turn].hand.length);
+    if (score > bestScore) {
+      bestScore = score;
+      best = pick;
+    }
+  }
+  duel = base;
+  return best;
+}
+
+function botTryActi() {
+  if (duel.botActiSerial === duel.serial) return false;
+  const player = me();
+  for (let i = 0; i < player.hand.length; i++) {
+    if (actiOptionsFor({ hand: i }).length) {
+      duel.botActiSerial = duel.serial;
+      beginActi({ hand: i });
+      return true;
+    }
+  }
+  const places = BATTLE_KEYS.map((key) => ({ area: "battle", key }))
+    .concat(player.base.map((_, index) => ({ area: "base", index })));
+  for (const place of places) {
+    if (actiOptionsFor(place).length) {
+      duel.botActiSerial = duel.serial;
+      beginActi(place);
+      return true;
+    }
+  }
+  return false;
+}
+
+function botCallIndexV2() {
+  let best = -1;
+  let bestScore = -1;
+  me().hand.forEach((id, index) => {
+    if (!canCallToBattle(id)) return;
+    const h = handLevel(id);
+    const score = (cardPower(cardById.get(id)) || 0) * 100 - h;
+    if (score > bestScore) {
+      bestScore = score;
+      best = index;
+    }
+  });
+  return best;
 }
 
 function botReadyPlayer() {
@@ -8711,6 +9197,7 @@ function botLevelBank() {
 }
 
 function botCallIndex() {
+  if (botPolicyOf(me()).call) return botCallIndexV2();
   const hard = duel.difficulty === "hard";
   let best = -1;
   let bestScore = hard ? -1 : 99;
@@ -8779,6 +9266,30 @@ function botAttack() {
     return;
   }
   const breach = targets.find((item) => item.breach);
+  if (botPolicyOf(me()).mcts && !duel.mctsDepth) {
+    const candidates = beats.map((item) => ({ key: item.key }));
+    if (breach) candidates.push({ key: breach.key });
+    candidates.push({ skip: true });
+    const best = botMctsAttack(candidates);
+    if (best) {
+      if (best.skip) skipAttack();
+      else resolveAttack(best.key);
+      return;
+    }
+  }
+  if (botPolicyOf(me()).attack) {
+    if (beats.length) {
+      beats.sort((a, b) => unitPower(b.unit) - unitPower(a.unit));
+      resolveAttack(beats[0].key);
+      return;
+    }
+    if (breach) {
+      resolveAttack(breach.key);
+      return;
+    }
+    skipAttack();
+    return;
+  }
   const pick = breach || beats[0];
   if (pick) resolveAttack(pick.key);
   else skipAttack();
@@ -8814,17 +9325,20 @@ function botAct() {
     botPlace();
     return;
   }
+  if (duel.phase === "battle") {
+    botAttack();
+    return;
+  }
   if (pending) duel.pending = null;
   if (duel.phase === "discard") {
     let worst = 0;
+    const v2 = botPolicyOf(me()).discard;
     me().hand.forEach((id, index) => {
-      if ((cardPower(cardById.get(id)) || 0) < (cardPower(cardById.get(me().hand[worst])) || 0)) worst = index;
+      const score = v2 ? handLevel(id) * 1000 + (cardPower(cardById.get(id)) || 0) : (cardPower(cardById.get(id)) || 0);
+      const worstScore = v2 ? handLevel(me().hand[worst]) * 1000 + (cardPower(cardById.get(me().hand[worst])) || 0) : (cardPower(cardById.get(me().hand[worst])) || 0);
+      if (score > worstScore) worst = index;
     });
     onHand(worst);
-    return;
-  }
-  if (duel.phase === "battle") {
-    botAttack();
     return;
   }
   if (duel.phase !== "action") return;
@@ -8847,6 +9361,7 @@ function botAct() {
       return;
     }
   }
+  if (botPolicyOf(me()).acti && botTryActi()) return;
   startBattle();
 }
 
@@ -8897,7 +9412,7 @@ function queueBot() {
     if (duel.botSame >= 6) botUnstick();
     else botAct();
     renderDuel();
-  }, 420);
+  }, 850);
 }
 
 function actionRemains() {
@@ -8957,10 +9472,7 @@ function timeChoices() {
 
 function playChoices() {
   const sides = ["bot", "pvp"].map((side) => `<button type="button" class="ghost-btn${playSide === side ? " is-on" : ""}" data-duel-side="${side}">${dt(side === "bot" ? "vsBot" : "vsHuman")}</button>`).join("");
-  const levels = playSide === "bot"
-    ? `<div class="duel-times">${["normal", "hard"].map((level) => `<button type="button" class="ghost-btn${botLevel === level ? " is-on" : ""}" data-bot-level="${level}">${dt(level === "hard" ? "botHard" : "botNormal")}</button>`).join("")}</div>`
-    : "";
-  return `<div class="duel-times">${sides}</div>${levels}`;
+  return `<div class="duel-times">${sides}</div>`;
 }
 
 function guideTipKey() {
@@ -8989,9 +9501,204 @@ function guideTipKey() {
   return "guideActionEnd";
 }
 
+const GUIDE_META = {
+  guideOrder: { n: 1, title: "guideStepOrder", target: ".order-row" },
+  guideMulligan: { n: 2, title: "guideStepMulligan", target: "[data-duel-mulligan]" },
+  guideActionDeploy: { n: 3, title: "guideStepDeploy", target: '[data-duel-action="deploy"]' },
+  guideDeploy: { n: 3, title: "guideStepDeploy", target: "[data-duel-hand]" },
+  guideActionCall: { n: 4, title: "guideStepCall", target: '[data-duel-action="call"]' },
+  guideCall: { n: 4, title: "guideStepCall", target: "[data-duel-hand]" },
+  guidePlace: { n: 4, title: "guideStepCall", target: "[data-duel-slot]" },
+  guidePay: { n: 4, title: "guideStepCall", target: "[data-duel-slot]" },
+  guideActionEnd: { n: 5, title: "guideStepEnd", target: '[data-duel-action="end"]' },
+  guideArrange: { n: 6, title: "guideStepArrange", target: '[data-duel-action="arrange"]' },
+  guideBattle: { n: 7, title: "guideStepBattle", target: ".duel-board" },
+  guideWing: { n: 7, title: "guideStepBattle", target: ".duel-board" },
+  guideAir: { n: 7, title: "guideStepBattle", target: ".duel-board" },
+  guideCounter: { n: 8, title: "guideStepCounter", target: '[data-duel-action="counter-done"]' },
+  guideDiscard: { n: 9, title: "guideStepDiscard", target: "[data-duel-hand]" },
+  guideFx: { n: 10, title: "guideStepFx", target: ".duel-ask" },
+  guideDone: { n: 11, title: "guideStepDone", target: ".duel-end" },
+};
+const GUIDE_TOTAL = 11;
+
+function guideMeta() {
+  return GUIDE_META[guideTipKey()] || { n: 1, title: "guideStepEnd", target: "" };
+}
+
+function markGuideTarget() {
+  document.querySelectorAll(".is-guide-target").forEach((el) => el.classList.remove("is-guide-target"));
+  if (!duel?.guide || duel.guideOff) {
+    hideGuideCallout();
+    return;
+  }
+  const selector = guideMeta().target;
+  if (!selector) {
+    hideGuideCallout();
+    return;
+  }
+  const el = document.querySelector(selector);
+  if (!el) {
+    hideGuideCallout();
+    return;
+  }
+  el.classList.add("is-guide-target");
+  if (typeof el.scrollIntoView === "function") el.scrollIntoView({ block: "nearest", inline: "nearest" });
+  scheduleGuideCallout();
+}
+
+let guideCalloutRaf = 0;
+let guideCalloutLoopOn = false;
+let guideCalloutFallback = 0;
+
+function guideCalloutHost() {
+  return document.querySelector(".duel-side") || document.body;
+}
+
+function guideCalloutEl() {
+  let el = document.getElementById("guide-callout");
+  if (el && el.parentElement !== guideCalloutHost()) {
+    guideCalloutHost().appendChild(el);
+  }
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "guide-callout";
+    el.className = "guide-callout";
+    el.setAttribute("aria-hidden", "true");
+    el.addEventListener("click", (ev) => {
+      if (ev.target.closest("[data-guide-callout-close]") && duel) {
+        duel.guideOff = true;
+        hideGuideCallout();
+        renderDuel();
+      }
+    });
+    document.body.appendChild(el);
+  }
+  return el;
+}
+
+function hideGuideCallout() {
+  const el = document.getElementById("guide-callout");
+  if (el) el.classList.remove("is-on");
+  document.body.classList.remove("has-guide-callout");
+  guideCalloutLoopOn = false;
+  if (guideCalloutFallback) {
+    clearInterval(guideCalloutFallback);
+    guideCalloutFallback = 0;
+  }
+}
+
+function placeGuideCallout() {
+  const el = guideCalloutEl();
+  const meta = guideMeta();
+  if (!duel?.guide || duel.guideOff || !meta?.target) {
+    hideGuideCallout();
+    return;
+  }
+  const target = document.querySelector(meta.target);
+  if (!target) {
+    hideGuideCallout();
+    return;
+  }
+  const key = guideTipKey();
+  if (el.dataset.tip !== key) {
+    el.dataset.tip = key;
+    el.innerHTML = `<span class="guide-callout-badge">${escapeHtml(dt("guideBadge", { n: meta.n, total: GUIDE_TOTAL }))}</span><p>${escapeHtml(dt(key))}</p><button type="button" class="guide-callout-close" data-guide-callout-close="1" aria-label="${escapeHtml(dt("guideOff"))}">×</button><span class="guide-callout-arrow"></span>`;
+  }
+  el.classList.add("is-on");
+  document.body.classList.add("has-guide-callout");
+  startGuideCalloutLoop();
+  const host = guideCalloutHost();
+  const hostRect = host.getBoundingClientRect();
+  const rect = target.getBoundingClientRect();
+  const bw = el.offsetWidth;
+  const bh = el.offsetHeight;
+  const gap = 16;
+  const above = rect.top > bh + gap + 10;
+  let top = (above ? rect.top - bh - gap : rect.bottom + gap) - hostRect.top;
+  let left = rect.left + rect.width / 2 - bw / 2 - hostRect.left;
+  left = Math.max(8, Math.min(left, Math.max(8, host.clientWidth - bw - 8)));
+  top = Math.max(8, Math.min(top, Math.max(8, host.clientHeight - bh - 8)));
+  el.style.left = `${Math.round(left)}px`;
+  el.style.top = `${Math.round(top)}px`;
+  el.classList.toggle("is-above", above);
+  const arrowX = rect.left + rect.width / 2 - (hostRect.left + left);
+  el.style.setProperty("--arrow-x", `${Math.round(Math.max(20, Math.min(bw - 20, arrowX)))}px`);
+}
+
+function startGuideCalloutLoop() {
+  if (guideCalloutLoopOn) return;
+  guideCalloutLoopOn = true;
+  let last = 0;
+  const step = (now) => {
+    if (!guideCalloutLoopOn) return;
+      const t = typeof now === "number" ? now : Date.now();
+    if (!last || t - last >= 160) {
+      last = t;
+      try {
+        placeGuideCallout();
+      } catch (err) {
+        /* 裝飾性提示，失敗即停 */
+        guideCalloutLoopOn = false;
+        return;
+      }
+    }
+    const raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame : (fn) => setTimeout(fn, 32);
+    raf(step);
+  };
+  const raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame : (fn) => setTimeout(fn, 32);
+  raf(step);
+  if (!guideCalloutFallback) {
+    guideCalloutFallback = setInterval(() => {
+      if (!guideCalloutLoopOn) return;
+      try {
+        placeGuideCallout();
+      } catch (err) {
+        guideCalloutLoopOn = false;
+      }
+    }, 500);
+  }
+}
+
+function scheduleGuideCallout() {
+  if (guideCalloutRaf) return;
+  const raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame : (fn) => setTimeout(fn, 16);
+  guideCalloutRaf = raf(() => {
+    guideCalloutRaf = 0;
+    try {
+      placeGuideCallout();
+    } catch (err) {
+      /* 教練提示屬裝飾，失敗不影響對戰 */
+    }
+  });
+}
+
+function bindGuideCalloutListeners() {
+  if (window.__mhrGuideCalloutBound) return;
+  window.__mhrGuideCalloutBound = true;
+  window.addEventListener("resize", scheduleGuideCallout, { passive: true });
+  window.addEventListener("scroll", scheduleGuideCallout, { passive: true, capture: true });
+}
+
+bindGuideCalloutListeners();
+
 function guideMarkup() {
-  if (!duel?.guide) return "";
-  return `<p class="duel-guide">${escapeHtml(dt(guideTipKey()))}<button type="button" class="ghost-btn" data-duel-guide-off="1">${dt("guideOff")}</button></p>`;
+  if (!duel?.guide || duel.guideOff) return "";
+  const key = guideTipKey();
+  const meta = guideMeta();
+  const dots = Array.from({ length: GUIDE_TOTAL }, (_, index) => {
+    const state = index < meta.n - 1 ? " is-done" : index === meta.n - 1 ? " is-now" : "";
+    return `<span class="guide-dot${state}"></span>`;
+  }).join("");
+  return `<aside class="duel-guide" role="note" aria-live="polite">
+    <div class="guide-head">
+      <span class="guide-badge">${escapeHtml(dt("guideBadge", { n: meta.n, total: GUIDE_TOTAL }))}</span>
+      <span class="guide-title">${escapeHtml(dt(meta.title))}</span>
+      <button type="button" class="guide-close" data-duel-guide-off="1" aria-label="${escapeHtml(dt("guideOff"))}">×</button>
+    </div>
+    <p class="guide-text">${escapeHtml(dt(key))}</p>
+    <div class="guide-dots" aria-hidden="true">${dots}</div>
+  </aside>`;
 }
 
 function clockMarkup() {
@@ -9047,6 +9754,137 @@ function undoSandbox() {
   renderDuel();
 }
 
+let duelLogOpen = false;
+let previewTrigger = null;
+
+const PATCH_VOID = new Set(["img", "br", "hr", "input", "source", "link", "meta", "area", "base", "col", "embed", "param", "track", "wbr"]);
+
+function patchAttrs(dst, src) {
+  for (const attr of Array.from(src.attributes)) {
+    if (dst.getAttribute(attr.name) !== attr.value) dst.setAttribute(attr.name, attr.value);
+  }
+  for (const attr of Array.from(dst.attributes)) {
+    if (!src.hasAttribute(attr.name)) dst.removeAttribute(attr.name);
+  }
+}
+
+function patchNode(dst, src) {
+  if (dst.nodeType !== src.nodeType) return false;
+  if (dst.nodeType === 1) {
+    if (dst.tagName !== src.tagName) return false;
+    patchAttrs(dst, src);
+    if (PATCH_VOID.has(dst.tagName.toLowerCase())) return true;
+    patchChildren(dst, src);
+    return true;
+  }
+  if (dst.nodeType === 3 && dst.nodeValue !== src.nodeValue) dst.nodeValue = src.nodeValue;
+  return true;
+}
+
+function patchChildren(parent, source) {
+  const srcKids = Array.from(source.childNodes);
+  const dstKids = Array.from(parent.childNodes);
+  for (let i = 0; i < srcKids.length; i += 1) {
+    const src = srcKids[i];
+    const dst = dstKids[i];
+    if (!dst) {
+      parent.appendChild(src.cloneNode(true));
+      continue;
+    }
+    if (!patchNode(dst, src)) parent.replaceChild(src.cloneNode(true), dst);
+  }
+  for (let i = srcKids.length; i < dstKids.length; i += 1) {
+    if (dstKids[i].parentNode === parent) parent.removeChild(dstKids[i]);
+  }
+}
+
+function patchHTML(root, html) {
+  try {
+    const tpl = document.createElement("template");
+    if (!tpl.content) throw new Error("no template support");
+    tpl.innerHTML = html;
+    patchChildren(root, tpl.content);
+  } catch (err) {
+    root.innerHTML = html;
+  }
+}
+
+let flashTimer = 0;
+function flashNote(text) {
+  const el = document.createElement("div");
+  el.className = "flash-note";
+  el.textContent = text;
+  document.body.appendChild(el);
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => el.remove(), 1600);
+}
+
+function copyDuelSeed() {
+  if (!duel) return;
+  const text = [
+    `Marvel Hero Rush - ${duel.mode === "bot" ? "vs CPU" : "PvP"}`,
+    `winner: ${duel.draw ? "draw" : playerName(duel.winner)}`,
+    `turns: ${duel.serial}`,
+    `seed: ${duel.seed}`,
+    `commit: ${duel.seedCommit}`,
+    `mode: ${duel.mode || ""}`,
+  ].join("\n");
+  const done = () => { flashNote(dt("endCopied")); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+
+function fallbackCopy(text, done) {
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    document.execCommand("copy");
+    document.body.removeChild(area);
+    done();
+  } catch (error) { /* clipboard unavailable */ }
+}
+
+function sharedPromoMarkup() {
+  if (!duel || !duel.sharedItem || duel.sharedPromoDismissed) return "";
+  if (duel.winner === null && !duel.draw) return "";
+  const item = duel.sharedItem;
+  const label = `${item.name}${item.owner ? ` · ${item.owner}` : ""}`;
+  if (!duel.promoShownTracked) {
+    duel.promoShownTracked = true;
+    trackEvent("shared_promo_shown", { deck: item.name, owner: item.owner, mode: duel.mode });
+  }
+  const action = currentUser
+    ? `<button type="button" class="primary-btn" data-share-save="1">${escapeHtml(dt("sharedPromoSave"))}</button>`
+    : `<button type="button" class="primary-btn" data-share-login="1">${escapeHtml(dt("sharedPromoLogin"))}</button>`;
+  return `<div class="duel-shared-promo">
+    <p class="duel-shared-promo-title">${escapeHtml(dt("sharedPromoTitle", { deck: label }))}</p>
+    <p class="duel-shared-promo-text">${escapeHtml(dt("sharedPromoText"))}</p>
+    ${action}
+    <button type="button" class="ghost-btn" data-share-promo-dismiss="1">${escapeHtml(dt("sharedPromoDismiss"))}</button>
+  </div>`;
+}
+
+function endSummaryMarkup() {
+  if (!duel || (duel.winner === null && !duel.draw)) return "";
+  const seed = duel.seed || "";
+  return `<div class="duel-end" role="status">
+    <p class="duel-end-title">${escapeHtml(duel.draw ? dt("timeDraw", { n: duel.players[0].library.length }) : dt("win", { name: playerName(duel.winner) }))}</p>
+    <p class="duel-end-meta">${escapeHtml(dt("endTurns"))} ${duel.serial} · ${escapeHtml(duel.mode === "bot" ? "vs CPU" : "PvP")}</p>
+    <p class="duel-end-seed"><span>${escapeHtml(dt("endSeed"))}</span><code>${escapeHtml(seed.slice(0, 16))}…</code></p>
+    <p class="duel-end-note">${escapeHtml(dt("endFair"))}</p>
+    <button type="button" class="ghost-btn" data-duel-copy-seed="1">${escapeHtml(dt("endCopy"))}</button>
+    ${sharedPromoMarkup()}
+  </div>`;
+}
+
 function renderDuel() {
   const root = $("duel-view");
   if (!root) return;
@@ -9087,7 +9925,7 @@ function renderDuel() {
     : (duel.winner !== null ? `<b class="duel-win">${escapeHtml(dt("win", { name: playerName(duel.winner) }))}</b>` : "");
   const won = duel.winner !== null ? " is-won" : "";
   const brand = "MARVEL HERO RUSH".split("").map((ch) => `<span>${ch === " " ? "&nbsp;" : ch}</span>`).join("");
-  root.innerHTML = `<div class="duel-mat${won}">
+  patchHTML(root, `<div class="duel-mat${won}">
     <div class="duel-board">
       <div class="mat-brand is-left" aria-hidden="true">${brand}</div>
       <div class="mat-brand is-right" aria-hidden="true">${brand}</div>
@@ -9103,25 +9941,29 @@ function renderDuel() {
       ${airMarkup()}
       ${wingOrderMarkup()}
     </div>
-    <aside class="duel-side">
+    <aside class="duel-side${duelLogOpen ? " is-log-open" : ""}">
       ${langChips()}
       <p class="duel-mode">${escapeHtml(duel.guide ? dt("guideMode") : duel.mode === "bot" ? dt(duel.difficulty === "hard" ? "vsBotHard" : "vsBot") : dt("vsHuman"))}</p>
       ${duel.playerDeck ? `<p class="duel-cpu">${escapeHtml(dt("playerUsing", { name: duel.playerDeck }))}</p>` : ""}
       ${duel.cpuDeck ? `<p class="duel-cpu">${escapeHtml(dt(duel.mode === "bot" ? "cpuUsing" : "foeUsing", { name: duel.cpuDeck }))}</p>` : ""}
-      ${win}
+      ${endSummaryMarkup()}
       ${guideMarkup()}
+      ${botReplayMarkup()}
       <p class="duel-hold-hint">${escapeHtml(dt("holdHint"))}</p>
-      <div class="duel-logline">${duel.log.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}</div>
+      <button type="button" class="ghost-btn duel-log-toggle" data-duel-log-toggle="1" aria-expanded="${duelLogOpen ? "true" : "false"}" aria-controls="duel-log">${dt("logToggle")}${duelLogOpen ? " ▾" : " ▸"}</button>
+      <div class="duel-logline" id="duel-log" role="log" aria-live="polite" aria-relevant="additions">${duel.log.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}</div>
       <div class="duel-dock">${actionButtons()}</div>
       <div class="duel-side-foot">
+        ${duel.guide && duel.guideOff ? `<button type="button" class="ghost-btn guide-reopen" data-duel-guide-on="1">${dt("guideOpen")}</button>` : ""}
         <button type="button" class="ghost-btn" data-duel-leave="1">${dt("back")}</button>
         <button type="button" class="ghost-btn" data-duel-undo="1" ${sandboxPast.length ? "" : "disabled"}>${dt("undo")}</button>
         ${duel.winner === null && !duel.draw ? `<button type="button" class="ghost-btn" data-duel-concede="1">${dt("concede")}</button>` : ""}
-        <button type="button" class="ghost-btn" data-duel-start="menu" data-duel-mode="${duel.mode || "pvp"}"${duel.guide ? " data-duel-guide=\"1\"" : ""}>${dt("again")}</button>
+        <button type="button" class="ghost-btn" data-duel-start="menu" data-duel-replay="1" data-duel-mode="${duel.mode || "pvp"}"${duel.guide ? " data-duel-guide=\"1\"" : ""}>${dt("again")}</button>
       </div>
     </aside>
     ${cover}
-  </div>`;
+  </div>`);
+  markGuideTarget();
   queueBot();
 }
 
@@ -9189,7 +10031,56 @@ function onDuelClick(event) {
   if (!button || !$("duel-view").contains(button)) return;
   if (button.dataset.lang) return;
   if (button.dataset.duelGuideOff != null && duel) {
-    duel.guide = false;
+    duel.guideOff = true;
+    renderDuel();
+    return;
+  }
+  if (button.dataset.duelGuideOn != null && duel) {
+    duel.guideOff = false;
+    renderDuel();
+    return;
+  }
+  if (button.dataset.botReplay) {
+    const r = duel?.botReplay;
+    if (r) {
+      const action = button.dataset.botReplay;
+      if (action === "pause") r.paused = true;
+      if (action === "resume") r.paused = false;
+      if (action === "fast") r.speed = r.speed <= 600 ? 1200 : 600;
+      if (action === "skip") stopBotReplay();
+      if (action !== "skip") showBotReplayStep();
+    }
+    return;
+  }
+  if (button.dataset.duelLogToggle != null) {
+    duelLogOpen = !duelLogOpen;
+    renderDuel();
+    return;
+  }
+  if (button.dataset.duelCopySeed != null) {
+    copyDuelSeed();
+    return;
+  }
+  if (button.dataset.shareSave != null && duel && duel.sharedItem) {
+    const item = duel.sharedItem;
+    trackEvent("shared_promo_save_click", { deck: item.name, owner: item.owner });
+    deck = { ...(item.deck || {}) };
+    rush = { ...(item.rush || {}) };
+    screen = "builder";
+    refresh();
+    applyScreen();
+    flashNote(dt("sharedPromoSaved"));
+    return;
+  }
+  if (button.dataset.shareLogin != null && duel && duel.sharedItem) {
+    trackEvent("shared_promo_login_click", { deck: duel.sharedItem.name, owner: duel.sharedItem.owner });
+    pendingShare = { owner: duel.sharedItem.owner, name: duel.sharedItem.name };
+    requireLogin("share-load");
+    return;
+  }
+  if (button.dataset.sharePromoDismiss != null && duel) {
+    if (duel.sharedItem) trackEvent("shared_promo_dismiss", { deck: duel.sharedItem.name, owner: duel.sharedItem.owner });
+    duel.sharedPromoDismissed = true;
     renderDuel();
     return;
   }
@@ -9235,14 +10126,11 @@ function onDuelClick(event) {
     renderDuel();
     return;
   }
-  if (button.dataset.botLevel != null && !duel) {
-    botLevel = button.dataset.botLevel === "hard" ? "hard" : "normal";
-    try { localStorage.setItem("mhr_bot_level", botLevel); } catch (error) { /* the choice still applies this visit */ }
-    renderDuel();
-    return;
-  }
   if (button.dataset.duelStart != null) {
-    startDuel(button.dataset.duelStart, button.dataset.duelMode || "pvp", button.dataset.duelGuide === "1");
+    const replay = button.dataset.duelReplay === "1" ? duel?.packs || null : null;
+        const prevShared = replay ? duel?.sharedItem || null : null;
+        startDuel(button.dataset.duelStart, button.dataset.duelMode || "pvp", button.dataset.duelGuide === "1", replay);
+        if (replay && prevShared && duel) duel.sharedItem = prevShared;
     renderDuel();
     return;
   }
@@ -9580,7 +10468,7 @@ function showDragGhost(source, x, y) {
     ghost.className = "duel-ghost";
     document.body.appendChild(ghost);
   }
-  ghost.innerHTML = artSrc(card) ? `<img src="${escapeHtml(artSrc(card))}" alt="">` : `<div class="duel-back"></div>`;
+  ghost.innerHTML = artThumb(card) ? `<img src="${escapeHtml(artThumb(card))}" alt="">` : `<div class="duel-back"></div>`;
   ghost.style.left = `${x}px`;
   ghost.style.top = `${y}px`;
 }
@@ -9762,6 +10650,14 @@ function onDuelPointerDown(event) {
   document.addEventListener("pointermove", onDuelPointerMove);
   document.addEventListener("pointerup", onDuelPointerUp);
   document.addEventListener("pointercancel", onDuelPointerUp);
+  document.addEventListener("error", (event) => {
+    const img = event.target;
+    if (img && img.tagName === "IMG" && img.dataset.fallbackSrc) {
+      try { brokenArt.add(new URL(img.currentSrc, location.href).pathname.replace(/^\//, "")); } catch (err) { /* ignore */ }
+      img.src = img.dataset.fallbackSrc;
+      delete img.dataset.fallbackSrc;
+    }
+  }, true);
 }
 
 function onDuelPointerUp(event) {
@@ -9847,7 +10743,33 @@ function bindEvents() {
   $("save-public").addEventListener("click", () => setSaveVisibility("public"));
   $("save-cancel").addEventListener("click", () => setModalOpen("save-modal", false));
   $("load-cancel").addEventListener("click", () => setModalOpen("load-modal", false));
-  $("preview-close").addEventListener("click", () => setModalOpen("preview-modal", false));
+  $("preview-close").addEventListener("click", () => {
+    setModalOpen("preview-modal", false);
+    if (previewTrigger && previewTrigger.focus) previewTrigger.focus();
+  });
+  document.addEventListener("keydown", (event) => {
+    const openModal = ["preview-modal", "save-modal", "load-modal", "buy-modal"]
+      .map((id) => $(id))
+      .find((el) => el && !el.classList.contains("hidden"));
+    if (!openModal) return;
+    if (event.key === "Escape") {
+      setModalOpen(openModal.id, false);
+      if (openModal.id === "preview-modal" && previewTrigger && previewTrigger.focus) previewTrigger.focus();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const items = Array.from(openModal.querySelectorAll('button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'));
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
   $("preview-add").addEventListener("click", () => {
     if (!previewId || screen === "share") return;
     if (screen === "catalog") changeOwned(previewId, 1);
@@ -9905,6 +10827,18 @@ function bindEvents() {
     }
     if (!e.target.closest(".multi-filter")) closeAllFilters();
 
+    if (e.target.closest("[data-hero-guide]")) {
+      screen = "duel";
+      applyScreen();
+      startDuel(null, "bot", true, null);
+      renderDuel();
+      return;
+    }
+    if (e.target.closest("[data-hero-build]")) {
+      screen = "builder";
+      applyScreen();
+      return;
+    }
     const nav = e.target.closest(".nav-btn");
     if (nav) {
       if (nav.dataset.screen === "shop") return;
@@ -10006,6 +10940,11 @@ function bindEvents() {
       changeOwned(ownAdd.dataset.ownAdd, 1);
       return;
     }
+    const sharePlay = e.target.closest("[data-share-play]");
+    if (sharePlay) {
+      playSharedDeck(Number(sharePlay.dataset.sharePlay));
+      return;
+    }
     const shareLoad = e.target.closest("[data-share-load]");
     if (shareLoad) {
       loadSharedDeck(Number(shareLoad.dataset.shareLoad));
@@ -10049,7 +10988,7 @@ function bindEvents() {
 }
 
 async function init() {
-  const response = await fetch("cards.json", { cache: "no-store" });
+  const response = await fetch("cards.json");
   if (!response.ok) throw new Error(t("alert.loadCards"));
   cards = await response.json();
   cardById = new Map(cards.map((c) => [c.id, c]));

@@ -4,8 +4,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Marvel Hero Rush / 超英击战 組牌工具</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="styles.css?v=20261203a">
+  <link rel="stylesheet" href="tailwind.css?v=20261203v">
+  <meta name="description" content="Marvel Hero Rush deck builder - build, share and play 60-card decks with seeded fair draws. 漫威英雄快打組牌與對戰。">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Rushdee">
+  <meta property="og:title" content="Marvel Hero Rush / 漫威英雄快打">
+  <meta property="og:description" content="組牌、分享、立即對戰 - 60 張牌組，種子公平抽牌。">
+  <meta property="og:image" content="og-cover.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Marvel Hero Rush / 漫威英雄快打">
+  <meta name="twitter:description" content="組牌、分享、立即對戰。">
+  <meta name="twitter:image" content="og-cover.jpg">
+  <meta name="theme-color" content="#0b1220">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css?v=20261203v">
 </head>
 <body class="text-slate-800 h-screen overflow-hidden">
   <div id="auth-gate" class="auth-gate hidden">
@@ -56,6 +72,34 @@
         <p id="guest-note" class="text-xs mt-1 is-off"></p>
         <p id="tw-name-note" class="header-sub text-xs mt-1 is-off"></p>
       </header>
+
+      <section id="landing" class="landing" aria-labelledby="landing-title">
+        <div class="landing-copy">
+          <p class="landing-eyebrow">FAN-MADE · 非官方</p>
+          <h2 id="landing-title" class="landing-title">組一副牌，三分鐘開打</h2>
+          <p class="landing-sub">516 張卡、4 副預組、種子公平抽牌。免安裝、免下載，開瀏覽器就能組牌、分享、對戰。</p>
+          <div class="landing-cta">
+            <button type="button" class="landing-btn is-primary" data-hero-guide="1">帶我打一局</button>
+            <button type="button" class="landing-btn" data-hero-build="1">開始組牌</button>
+          </div>
+          <ul class="landing-stats">
+            <li><b>516</b><span>張卡</span></li>
+            <li><b>4</b><span>副預組</span></li>
+            <li><b>3</b><span>種語言</span></li>
+            <li><b>0</b><span>安裝</span></li>
+          </ul>
+        </div>
+        <div class="landing-art" aria-hidden="true">
+          <img src="images/thumb/SP01-007.webp" alt="" loading="lazy">
+          <img src="images/thumb/BP01-011.webp" alt="" loading="lazy">
+          <img src="images/thumb/EB01-014.webp" alt="" loading="lazy">
+        </div>
+      </section>
+      <div id="landing-steps" class="landing-steps">
+        <p><b>1</b> 圖鑑挑卡</p>
+        <p><b>2</b> 存檔或一鍵分享</p>
+        <p><b>3</b> 對戰電腦或朋友</p>
+      </div>
 
       <div id="browser-tools" class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 md:p-4 mb-4 sticky top-0 z-10">
         <div class="flex flex-wrap gap-2 mb-3">
@@ -197,8 +241,8 @@
   </div>
 
   <div id="save-modal" class="fixed inset-0 modal-bg z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-white rounded-xl shadow-xl max-w-sm w-full p-5">
-      <h3 class="font-bold text-lg mb-3" data-i18n="save.title">儲存牌組</h3>
+    <div class="bg-white rounded-xl shadow-xl max-w-sm w-full p-5" role="dialog" aria-modal="true" aria-labelledby="save-title">
+      <h3 id="save-title" class="font-bold text-lg mb-3" data-i18n="save.title">儲存牌組</h3>
       <input id="save-name" type="text" data-i18n-placeholder="save.placeholder" placeholder="輸入牌組名稱..."
              class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-emerald-500">
       <div class="flex gap-2 mb-4">
@@ -213,16 +257,16 @@
   </div>
 
   <div id="load-modal" class="fixed inset-0 modal-bg z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 max-h-[80vh] flex flex-col">
-      <h3 class="font-bold text-lg mb-3" data-i18n="load.title">已儲存的牌組</h3>
+    <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 max-h-[80vh] flex flex-col" role="dialog" aria-modal="true" aria-labelledby="load-title">
+      <h3 id="load-title" class="font-bold text-lg mb-3" data-i18n="load.title">已儲存的牌組</h3>
       <div id="saved-list" class="flex-1 overflow-y-auto space-y-2 mb-4"></div>
       <button id="load-cancel" data-i18n="close" class="w-full py-2 bg-slate-200 hover:bg-slate-300 text-sm rounded-lg">關閉</button>
     </div>
   </div>
 
   <div id="buy-modal" class="fixed inset-0 modal-bg z-50 hidden flex items-center justify-center p-4">
-    <div class="bg-white rounded-xl shadow-xl max-w-sm w-full p-5">
-      <h3 class="font-bold text-lg mb-1" data-i18n="buy.title">購買</h3>
+    <div class="bg-white rounded-xl shadow-xl max-w-sm w-full p-5" role="dialog" aria-modal="true" aria-labelledby="buy-title">
+      <h3 id="buy-title" class="font-bold text-lg mb-1" data-i18n="buy.title">購買</h3>
       <p id="buy-title" class="text-sm text-slate-500 mb-3"></p>
       <input id="buy-name" type="text" data-i18n-placeholder="buy.name" placeholder="稱呼" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mb-2">
       <input id="buy-contact" type="text" data-i18n-placeholder="buy.contact" placeholder="聯絡方式" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm mb-2">
@@ -235,7 +279,7 @@
   </div>
 
   <div id="preview-modal" class="fixed inset-0 modal-bg z-50 hidden flex items-center justify-center p-4">
-    <div class="preview-shell">
+    <div class="preview-shell" role="dialog" aria-modal="true" aria-labelledby="preview-name">
       <button id="preview-close" class="preview-close" data-i18n-title="preview.close" title="關閉">✕</button>
       <div class="preview-panel">
         <img id="preview-image" alt="">
@@ -256,6 +300,20 @@
   </div>
 
   <script src="api-base.js?v=20261201a"></script>
-    <script src="app.js?v=20261203a"></script>
+    <script src="app.js?v=20261203v"></script>
+
+  <nav id="tab-bar" class="tab-bar" aria-label="主要導覽">
+    <button type="button" class="nav-btn tab-btn is-on" data-screen="catalog"><span class="tab-ico" aria-hidden="true">🃏</span><span data-i18n="nav.catalog">圖鑑</span></button>
+    <button type="button" class="nav-btn tab-btn" data-screen="builder"><span class="tab-ico" aria-hidden="true">🛠️</span><span data-i18n="nav.builder">組卡</span></button>
+    <button type="button" class="nav-btn tab-btn" data-screen="duel"><span class="tab-ico" aria-hidden="true">⚔️</span><span data-i18n="nav.duel">試玩</span></button>
+    <button type="button" class="nav-btn tab-btn" data-screen="share"><span class="tab-ico" aria-hidden="true">🔗</span><span data-i18n="nav.share">牌組共享</span></button>
+  </nav>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("sw.js").catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>
