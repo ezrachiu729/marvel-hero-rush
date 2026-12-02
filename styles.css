@@ -870,7 +870,18 @@ body.is-dueling #duel-view { flex: 1; min-height: 0; height: auto; display: flex
 .duel-langs .chip.is-on { background: #2563eb; color: #fff; border-color: #2563eb; }
 .duel-side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 0.35rem; }
 .duel-side .ghost-btn, .duel-side .primary-btn, .duel-ask .ghost-btn, .duel-ask .primary-btn { width: 100%; }
-.duel-logline { max-width: none; text-align: left; color: #cbd5e1; font-size: 0.78rem; white-space: normal; }
+.duel-logline { max-width: none; max-height: 8rem; overflow-y: auto; text-align: left; color: #cbd5e1; font-size: 0.78rem; white-space: normal; }
+.duel-logline p { margin: 0.15rem 0; }
+.duel-guide {
+  margin: 0;
+  padding: 0.45rem 0.55rem;
+  border-radius: 0.55rem;
+  background: rgba(37, 99, 235, 0.28);
+  color: #e0e7ff;
+  font-size: 0.78rem;
+}
+.duel-guide .ghost-btn { width: auto; margin-top: 0.35rem; min-height: 2rem; }
+.deck-curve { margin: 0 0 0.45rem; font-weight: 700; color: #334155; }
 .duel-topbar, .duel-hud {
   display: flex;
   align-items: center;
@@ -1156,7 +1167,7 @@ button.banner:hover, button.banner.is-open { box-shadow: 0 0 0 2px #fbbf24, inse
   body.is-dueling .duel-langs,
   body.is-dueling .duel-mode,
   body.is-dueling .duel-cpu { display: none; }
-  body.is-dueling .duel-logline { max-height: 2.5rem; overflow: hidden; }
+  body.is-dueling .duel-logline { max-height: 4.2rem; overflow-y: auto; }
   body.is-dueling .duel-dock { flex-direction: row; flex-wrap: wrap; }
   body.is-dueling .duel-dock .ghost-btn,
   body.is-dueling .duel-dock .primary-btn {
@@ -1180,11 +1191,11 @@ button.banner:hover, button.banner.is-open { box-shadow: 0 0 0 2px #fbbf24, inse
   body.is-dueling .field.is-near .hand-fan .duel-card { width: 2.8rem; }
   body.is-dueling .field.is-far .field-slot,
   body.is-dueling .field.is-far .hand-fan .duel-back,
-  body.is-dueling .field.is-far .banner { width: 1.55rem; }
-  body.is-dueling .field.is-far .hand-fan { height: 1.55rem; }
+  body.is-dueling .field.is-far .banner { width: 1.85rem; }
+  body.is-dueling .field.is-far .hand-fan { height: 1.9rem; }
   body.is-dueling .banner { width: 2.35rem; }
   body.is-dueling .duel-base .field-slot { width: 1.95rem; }
-  body.is-dueling .field.is-far .duel-base .field-slot { width: 1.35rem; }
+  body.is-dueling .field.is-far .duel-base .field-slot { width: 1.6rem; }
   body.is-dueling .field.is-far .field-slot .unit-power { font-size: 0.58rem; padding: 0.02rem 0 0.04rem; }
   body.is-dueling .hand-fan { height: 4.3rem; padding: 0 0.15rem; }
   body.is-dueling .hand-fan .duel-card,

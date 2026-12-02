@@ -46,7 +46,7 @@ const UI = {
   "nav.builder": { zh: "组卡", tw: "組卡", en: "Builder" },
   "nav.share": { zh: "牌组共享", tw: "牌組共享", en: "Shared decks" },
   "nav.duel": { zh: "试玩", tw: "試玩", en: "Play" },
-  "note.duel": { zh: "按规则书试玩：抽 6 张可调整，每回合抽 2。基地盖放、号召、战基移动后进入战斗。攻击距离内打角色或空位。先到时间线 9 张冲击卡，或对手牌组为 0，就胜。号召登场时会结算该句效果：抽卡、战力、攻击距离、裁剪、弃牌、看牌组顶、放到场上、移动、撤退、附着、强袭、再攻击一次，以及本回合不能移动。常驻会改战力、攻击距离和等级。连击、强袭、空袭、速攻、猛袭、唯一会结算。行动阶段可以起动已经接上的句子：从手牌附着或放上场、弃牌、裁剪、看牌组顶、加减战力、抽牌、盖放、战基移动。应对已接上：号召后、攻击结算前、战斗结束后，对方可以应对。带「可以应对号召」的卡能从手牌号召。拦截可以把打得到的攻击改到自己身上，每回合一次。已经接上的应对·起动会亮，也能在自己的行动阶段起动。回合开始、回合结束、别人攻击、进入撤退或虚空、分出胜负和附着，这些时机里读得完的句子也会结算。交换、复制、跳过战斗、本回合获得能力、距离和免疫也接上了。从撤退区或手牌结附回场上，会结算那张结附卡自己的「放置进场」，效果留在它身上，不会交给宿主；已经在场上再结附，算移动。读不完的句子仍会写「这条触发还没接上」，起动按钮也不会亮。试玩牌组是 30 张。", tw: "按規則書試玩：抽 6 張可調整，每回合抽 2。基地蓋放、號召、戰基移動後進入戰鬥。攻擊距離內打角色或空位。先到時間線 9 張衝擊卡，或對手牌組為 0，就勝。號召登場時會結算該句效果：抽卡、戰力、攻擊距離、裁剪、棄牌、看牌組頂、放到場上、移動、撤退、附著、強襲、再攻擊一次，以及本回合不能移動。常駐會改戰力、攻擊距離和等級。連擊、強襲、空襲、速攻、猛襲、唯一會結算。行動階段可以起動已經接上的句子：從手牌附著或放上場、棄牌、裁剪、看牌組頂、加減戰力、抽牌、蓋放、戰基移動。應對已接上：號召後、攻擊結算前、戰鬥結束後，對方可以應對。帶「可以應對號召」的卡能從手牌號召。攔截可以把打得到的攻擊改到自己身上，每回合一次。已經接上的應對·起動會亮，也能在自己的行動階段起動。回合開始、回合結束、別人攻擊、進入撤退或虛空、分出勝負和附著，這些時機裡讀得完的句子也會結算。交換、複製、跳過戰鬥、本回合獲得能力、距離和免疫也接上了。從撤退區或手牌結附回場上，會結算那張結附卡自己的「放置進場」，效果留在它身上，不會交給宿主；已經在場上再結附，算移動。讀不完的句子仍會寫「這條觸發還沒接上」，起動按鈕也不會亮。試玩牌組是 30 張。", en: "Rulebook trial: draw 6 and mulligan, then draw 2 each turn. Set into base, call, and move, then battle within attack range. First to 9 timeline cards, or an empty opposing deck, wins. Calling a card resolves that sentence: draw, power, range, prune, discard, look, place, move, retreat, attach, Assault, an extra character attack, and cannot move this turn. Continuous effects change power, range, and level. Double Attack, Assault, Air Strike, Quick Attack, Onslaught, and Unique resolve. During action you can activate the connected sentences: attach or place from hand, discard, prune, look, power, draw, cover, and move. Counter is active: after a call, before an attack resolves, and after battle, the opponent may respond. A card that can answer a call may be called from hand. Block can pull an attack it could legally receive, once per turn. Connected counter activates light up, and can also be used on your own action. Turn start, turn end, another character attacking, entering retreat or void, winning or losing, and attaching also resolve when the sentence can be read. Swap, copy, skip battle, a granted ability, distance, and immunity are connected too. A sentence that still cannot be read says it is not connected, and its activate button stays dark. The trial deck has 30 cards." },
+  "note.duel": { zh: "先把 9 张冲击卡放上时间线，或让对手牌组变成 0 张，就获胜。", tw: "先把 9 張衝擊卡放上時間線，或讓對手牌組變成 0 張，就獲勝。", en: "Win by putting 9 impact cards on the timeline, or by emptying the opponent deck." },
   "nav.shop": { zh: "商店", tw: "商店", en: "Shop" },
   "auth.login": { zh: "登录", tw: "登入", en: "Log in" },
   "auth.logout": { zh: "登出", tw: "登出", en: "Log out" },
@@ -106,6 +106,7 @@ const UI = {
   "count.unique": { zh: "张独立卡", tw: "張獨立卡", en: "unique cards" },
   "note.catalog": { zh: "MR、SEC 等版本会分开显示。记录已拥有需要登录。", tw: "MR、SEC 等版本會分開顯示。記錄已擁有需要登入。", en: "MR, SEC, and other prints are listed separately. Tracking owned cards requires login." },
   "note.builder": { zh: "规则：主牌组 50 张 · Rush 9 张 · 同名卡最多 3 张 · 最多 2 种属性", tw: "規則：主牌組 50 張 · Rush 9 張 · 同名卡最多 3 張 · 最多 2 種屬性", en: "Rules: 50 main cards · Rush 9 · 3 copies · 2 colors" },
+  "deck.curve": { zh: "Lv1–3 {low} 张 · Lv4 以上 {high} 张 · 攻击距离 1 {range} 张", tw: "Lv1–3 {low} 張 · Lv4 以上 {high} 張 · 攻擊距離 1 {range} 張", en: "Lv1–3 {low} · Lv4+ {high} · range 1 {range}" },
   "note.guestDeck": { zh: "未登录的试用牌组只留在这台电脑。", tw: "未登入的試用牌組只留在這部電腦。", en: "A trial deck stays on this computer until you log in." },
   "note.twName": { zh: "实体卡名是英文，这里只转效果。", tw: "實體卡名是英文，這裡只轉效果。", en: "Printed card names stay in English. Only the effect is translated." },
   "note.share": { zh: "公开牌组所有人可见。私人牌组只会在这个画面显示给你自己。", tw: "公開牌組所有人可見。私人牌組只會在這個畫面顯示給你自己。", en: "Public decks are visible to everyone. Private decks appear here only for you." },
@@ -916,6 +917,9 @@ function renderDeck() {
   let rated = 0;
   const low = [];
   const high = [];
+  let curveLow = 0;
+  let curveHigh = 0;
+  let curveRange = 0;
 
   Object.entries(deck).forEach(([id, count]) => {
     const card = cardById.get(id);
@@ -924,6 +928,9 @@ function renderDeck() {
     if (colorCount[attr] !== undefined) colorCount[attr] += count;
     const level = parseInt(card.level, 10);
     if (level >= 1 && level <= 6) levelCount[level] += count;
+    if (level >= 1 && level <= 3) curveLow += count;
+    else if (level >= 4) curveHigh += count;
+    if (cardRange(card) === 1) curveRange += count;
     if (Number.isFinite(level) && level > 0) {
       levelSum += level * count;
       rated += count;
@@ -983,7 +990,7 @@ function renderDeck() {
     .slice(0, 4)
     .map(([trait, count]) => `${displayTrait(trait)} ${count}`)
     .join(" · ");
-  $("deck-stats").innerHTML = `<div class="curve">${curve}</div><div class="color-bars">${colors}</div>${topTraits ? `<div class="deck-traits">${escapeHtml(topTraits)}</div>` : ""}`;
+  $("deck-stats").innerHTML = `<p class="deck-curve">${escapeHtml(t("deck.curve", { low: curveLow, high: curveHigh, range: curveRange }))}</p><div class="curve">${curve}</div><div class="color-bars">${colors}</div>${topTraits ? `<div class="deck-traits">${escapeHtml(topTraits)}</div>` : ""}`;
   applyDeckStyle();
 }
 
@@ -1784,6 +1791,12 @@ function savedMatchMinutes() {
 let matchMinutes = savedMatchMinutes();
 let sandbox = null;
 let sandboxPast = [];
+let playSide = "bot";
+let botLevel = "normal";
+try {
+  playSide = localStorage.getItem("mhr_play_side") === "pvp" ? "pvp" : "bot";
+  botLevel = localStorage.getItem("mhr_bot_level") === "hard" ? "hard" : "normal";
+} catch (error) { /* the menu starts on a normal bot game */ }
 const BATTLE_KEYS = ["van", "wing0", "wing1", "rear"];
 const BATTLE_NAME = { van: "先鋒", wing0: "側翼", wing1: "側翼", rear: "後衛" };
 const DUEL_TEXT = {
@@ -1814,6 +1827,28 @@ const DUEL_TEXT = {
   sandboxFirst: { zh: "{name} 先手", tw: "{name} 先手", en: "{name} goes first" },
   sandboxStart: { zh: "开始试打", tw: "開始試打", en: "Start" },
   sandboxUndo: { zh: "撤销", tw: "撤銷", en: "Undo" },
+  startPlay: { zh: "开始对战", tw: "開始對戰", en: "Start" },
+  guideStart: { zh: "带我打一局", tw: "帶我打一局", en: "Guide me" },
+  guideOff: { zh: "知道了", tw: "知道了", en: "Got it" },
+  guideOrder: { zh: "先决定谁先手。", tw: "先決定誰先手。", en: "Choose who goes first." },
+  guideMulligan: { zh: "点选手牌可以放回再抽。", tw: "點選手牌可以放回再抽。", en: "Tap cards to put them back and redraw." },
+  guideAction: { zh: "先盖放，再号召，然后结束行动。", tw: "先蓋放，再號召，然後結束行動。", en: "Set, then call, then end the action." },
+  guideBattle: { zh: "点打得到的角色或空位。", tw: "點打得到的角色或空位。", en: "Tap a character or an empty slot you can reach." },
+  guideDiscard: { zh: "手牌多于 9 张时，点一张弃掉。", tw: "手牌多於 9 張時，點一張棄掉。", en: "If you have more than 9 cards, tap one to discard." },
+  botNormal: { zh: "普通", tw: "普通", en: "Normal" },
+  botHard: { zh: "较难", tw: "較難", en: "Hard" },
+  vsBotHard: { zh: "对战机器人 · 较难", tw: "對戰機器人 · 較難", en: "Duel a bot · hard" },
+  deckWeb: { zh: "结网", tw: "結網", en: "Web" },
+  deckAggro: { zh: "快攻", tw: "快攻", en: "Aggro" },
+  deckGuard: { zh: "防守", tw: "防守", en: "Defense" },
+  planTrial: { zh: "随机牌，用来熟悉怎么获胜。", tw: "隨機牌，用來熟悉怎麼獲勝。", en: "A random deck for learning how a duel is won." },
+  planWeb: { zh: "先出同特征的角色，再让效果接上去。", tw: "先出同特徵的角色，再讓效果接上去。", en: "Play the same trait, then chain the effects." },
+  planAggro: { zh: "多叫低费用，尽快放上冲击卡。", tw: "多叫低費用，盡快放上衝擊卡。", en: "Call cheap characters and put impact cards on the timeline." },
+  planGuard: { zh: "先用低费挡住，再撤退它们叫出大牌。", tw: "先用低費擋住，再撤退它們叫出大牌。", en: "Block with cheap characters, then retreat them to call a big one." },
+  planReach: { zh: "攻击距离比较远，可以打到后排。", tw: "攻擊距離比較遠，可以打到後排。", en: "Longer range can reach the back row." },
+  planMix: { zh: "曲线比较平均。", tw: "曲線比較平均。", en: "A balanced curve." },
+  foeDeck: { zh: "对手牌组", tw: "對手牌組", en: "Opponent deck" },
+  foeUsing: { zh: "对手使用：{name}", tw: "對手使用：{name}", en: "Opponent uses: {name}" },
   sandboxMode: { zh: "沙盒 · 不计战绩", tw: "沙盒 · 不計戰績", en: "Sandbox · not recorded" },
   sandboxSearch: { zh: "搜卡名或卡号", tw: "搜卡名或卡號", en: "Search name or number" },
   trial: { zh: "双人对战", tw: "雙人對戰", en: "Two players" },
@@ -6220,10 +6255,93 @@ async function loadSharedForDuel() {
   } catch (error) { /* the menu keeps trial, current, and saved decks */ }
 }
 
+function practiceIds(kind) {
+  const pool = cards.filter((card) => !isRushCard(card) && cardLevel(card) >= 1 && cardLevel(card) <= 6 && (card.attribute || "").trim());
+  const want = kind === "guard"
+    ? [[1, 8], [2, 6], [3, 4], [4, 6], [5, 4], [6, 2]]
+    : kind === "aggro"
+      ? [[1, 12], [2, 10], [3, 6], [4, 2]]
+      : [[1, 9], [2, 8], [3, 6], [4, 4], [5, 2], [6, 1]];
+  const matches = (card) => {
+    if (kind === "web") return splitTraits(card.feature).includes("Web");
+    if (kind === "aggro") return cardLevel(card) <= 3;
+    return cardLevel(card) >= 4;
+  };
+  const colors = new Map();
+  pool.forEach((card) => {
+    if (!matches(card)) return;
+    const color = card.attribute.trim();
+    colors.set(color, (colors.get(color) || 0) + 1);
+  });
+  const chosen = [...colors.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([color]) => color);
+  const ordered = pool.filter((card) => chosen.includes(card.attribute.trim())).sort((a, b) => {
+    const pref = Number(matches(b)) - Number(matches(a));
+    return pref || (a.card_no || "").localeCompare(b.card_no || "");
+  });
+  const ids = [];
+  const used = new Map();
+  const take = (card) => {
+    if (!card || ids.length >= 30) return false;
+    const count = used.get(card.id) || 0;
+    if (count >= 3) return false;
+    used.set(card.id, count + 1);
+    ids.push(card.id);
+    return true;
+  };
+  want.forEach(([level, count]) => {
+    const picks = ordered.filter((card) => cardLevel(card) === level);
+    let got = 0;
+    let round = 0;
+    while (got < count && picks.length && round < picks.length * 3) {
+      if (take(picks[round % picks.length])) got += 1;
+      round += 1;
+    }
+  });
+  let round = 0;
+  while (ids.length < 30 && ordered.length && round < ordered.length * 3) {
+    take(ordered[round % ordered.length]);
+    round += 1;
+  }
+  return ids;
+}
+
+function inferredPlanKey(ids) {
+  let low = 0;
+  let high = 0;
+  let web = 0;
+  let reach = 0;
+  (ids || []).forEach((id) => {
+    const card = cardById.get(id);
+    if (!card) return;
+    const level = cardLevel(card);
+    if (level <= 3) low += 1;
+    else high += 1;
+    if (splitTraits(card.feature).includes("Web")) web += 1;
+    if (cardRange(card) >= 2) reach += 1;
+  });
+  const total = Math.max(1, (ids || []).length);
+  if (web / total >= 0.35) return "planWeb";
+  if (low >= high * 2 && high <= 6) return "planAggro";
+  if (high > low) return "planGuard";
+  if (reach / total >= 0.45) return "planReach";
+  return "planMix";
+}
+
+function deckPlanText(picked, pack) {
+  if (!pack || pack.used === "trial" || picked === "trial") return dt("planTrial");
+  if (picked === "built:web") return dt("planWeb");
+  if (picked === "built:aggro") return dt("planAggro");
+  if (picked === "built:guard") return dt("planGuard");
+  return dt(inferredPlanKey(pack.ids));
+}
+
 function deckChoices(includeTrial) {
   const options = [];
   if (includeTrial) options.push({ value: "trial", label: dt("cpuTrial") });
   options.push({ value: "builder", label: dt("cpuCurrent") });
+  options.push({ value: "built:web", label: dt("deckWeb") });
+  options.push({ value: "built:aggro", label: dt("deckAggro") });
+  options.push({ value: "built:guard", label: dt("deckGuard") });
   Object.keys(getSavedDecks()).sort((a, b) => a.localeCompare(b)).forEach((name) => {
     options.push({ value: `saved:${name}`, label: name });
   });
@@ -6234,6 +6352,13 @@ function deckChoices(includeTrial) {
 }
 
 function pileFromChoice(picked) {
+  if (picked.startsWith("built:")) {
+    const kind = picked.slice(6);
+    const nameKey = kind === "web" ? "deckWeb" : kind === "aggro" ? "deckAggro" : "deckGuard";
+    const counts = {};
+    practiceIds(kind).forEach((id) => { counts[id] = (counts[id] || 0) + 1; });
+    return { deck: counts, rush: {}, name: dt(nameKey) };
+  }
   if (picked === "builder") return { deck, rush, name: dt("cpuCurrent") };
   if (picked.startsWith("saved:")) {
     const name = picked.slice(6);
@@ -6271,10 +6396,12 @@ function presetMarkup(kind) {
   const current = options.some((opt) => opt.value === picked) ? picked : (cpu ? "trial" : "builder");
   const pack = cpu ? cpuPack() : playerPack();
   const fellBack = pack.used === "trial" && current !== "trial";
-  const hint = fellBack ? dt("cpuShort") : dt(cpu ? "cpuUsing" : "playerUsing", { name: pack.name });
+  const label = cpu ? (playSide === "pvp" ? "foeDeck" : "cpuDeck") : "playerDeck";
+  const using = cpu ? (playSide === "pvp" ? "foeUsing" : "cpuUsing") : "playerUsing";
+  const hint = fellBack ? dt("cpuShort") : `${dt(using, { name: pack.name })} ${deckPlanText(current, pack)}`;
   const opts = options.map((opt) => `<option value="${escapeHtml(opt.value)}"${opt.value === current ? " selected" : ""}>${escapeHtml(opt.label)}</option>`).join("");
   const attr = cpu ? "data-cpu-deck" : "data-player-deck";
-  return `<label class="cpu-preset"><span>${escapeHtml(dt(cpu ? "cpuDeck" : "playerDeck"))}</span><select ${attr}>${opts}</select><p>${escapeHtml(hint)}</p></label>`;
+  return `<label class="cpu-preset"><span>${escapeHtml(dt(label))}</span><select ${attr}>${opts}</select><p>${escapeHtml(hint)}</p></label>`;
 }
 
 function freshUnit(id, faceDown) {
@@ -6293,31 +6420,34 @@ function makeDuelPlayer(name, ids, impact) {
 
 function duelLog(text) {
   duel.log.unshift(text);
-  duel.log = duel.log.slice(0, 6);
+  duel.log = duel.log.slice(0, 24);
 }
 
-function startDuel(source, mode) {
-  const trial = trialCharacterIds();
+function startDuel(source, mode, guide) {
   const versusBot = mode === "bot";
-  const player = source === "builder" ? playerPack() : null;
-  const cpu = versusBot ? cpuPack() : null;
+  const player = playerPack();
+  const cpu = cpuPack();
+  sandboxPast = [];
   duel = {
     uid: 0, serial: 1,
-    players: [makeDuelPlayer("玩家 1", player ? player.ids : trial, player ? player.impact : null), makeDuelPlayer(versusBot ? "CPU" : "玩家 2", cpu ? cpu.ids : trialCharacterIds(), cpu ? cpu.impact : null)],
-    cpuDeck: cpu ? cpu.name : "",
+    players: [makeDuelPlayer("玩家 1", player.ids, player.impact), makeDuelPlayer(versusBot ? "CPU" : "玩家 2", cpu.ids, cpu.impact)],
+    playerDeck: player.name,
+    cpuDeck: cpu.name,
     turn: 0, phase: "order", mulligan: 0, mulliganPick: [],
     order: { method: "", picks: [null, null], seat: 0, reveal: false, pass: false },
     calls: 0, deployed: false, arranged: false, arranging: false,
     opening: true, battleQueue: [], battleAt: 0, pending: null, winner: null, fx: [], fxAfter: null, strike: null, wingChosen: false,
     handoffNext: "",
     mode: versusBot ? "bot" : "pvp",
-    source: source === "builder" ? "builder" : "trial",
+    source: "menu",
+    difficulty: versusBot ? botLevel : "",
+    guide: !!guide && versusBot,
     recorded: false,
     clock: matchMinutes ? { limit: matchMinutes, left: [matchMinutes * 30 * 1000, matchMinutes * 30 * 1000], running: null, stamp: performance.now() } : null,
     draw: false,
     log: [dt("trialLog")],
   };
-  if (player && player.used !== "trial") duel.log.unshift(dt("builtLog"));
+  if (player.used === "builder") duel.log.unshift(dt("builtLog"));
 }
 
 function me() { return duel.players[duel.turn]; }
@@ -7721,6 +7851,42 @@ function botFillPay() {
   else duel.pending = null;
 }
 
+function botLevelBank() {
+  const player = me();
+  let sum = 0;
+  player.base.forEach((unit) => { sum += unitLevel(unit); });
+  BATTLE_KEYS.forEach((key) => { if (player[key]) sum += unitLevel(player[key]); });
+  return sum;
+}
+
+function botCallIndex() {
+  const hard = duel.difficulty === "hard";
+  let best = -1;
+  let bestScore = hard ? -1 : 99;
+  me().hand.forEach((id, index) => {
+    if (!canCallToBattle(id)) return;
+    const score = hard ? cardPower(cardById.get(id)) : handLevel(id);
+    if (hard ? score > bestScore : score < bestScore) {
+      bestScore = score;
+      best = index;
+    }
+  });
+  if (best >= 0 || !hard) return best;
+  const bank = botLevelBank();
+  let payable = -1;
+  let payableLevel = 99;
+  me().hand.forEach((id, index) => {
+    const level = handLevel(id);
+    if (level < 4 || level > bank) return;
+    if (handBlocked(id) || nameBlocked(duel.turn, cardById.get(id))) return;
+    if (level < payableLevel) {
+      payableLevel = level;
+      payable = index;
+    }
+  });
+  return payable;
+}
+
 function botRoom() {
   const player = me();
   return BATTLE_KEYS.some((key) => !player[key]) || player.base.length < 6;
@@ -7755,9 +7921,14 @@ function botAttack() {
   const key = duel.battleQueue[duel.battleAt];
   const attacker = key ? me()[key] : null;
   const targets = attacker ? legalTargets(key) : [];
+  const beats = targets.filter((item) => item.unit && !item.unit.faceDown && unitPower(item.unit) <= unitPower(attacker));
+  if (duel.difficulty === "hard" && beats.length) {
+    beats.sort((a, b) => unitPower(b.unit) - unitPower(a.unit));
+    resolveAttack(beats[0].key);
+    return;
+  }
   const breach = targets.find((item) => item.breach);
-  const beat = targets.find((item) => item.unit && !item.unit.faceDown && unitPower(item.unit) <= unitPower(attacker));
-  const pick = breach || beat;
+  const pick = breach || beats[0];
   if (pick) resolveAttack(pick.key);
   else skipAttack();
 }
@@ -7818,16 +7989,7 @@ function botAct() {
     }
   }
   if (duel.calls < callLimit() && botRoom()) {
-    let best = -1;
-    let bestLevel = 99;
-    me().hand.forEach((id, index) => {
-      if (!canCallToBattle(id)) return;
-      const level = handLevel(id);
-      if (level < bestLevel) {
-        bestLevel = level;
-        best = index;
-      }
-    });
+    const best = botCallIndex();
     if (best >= 0) {
       duel.pending = { type: "call" };
       onHand(best);
@@ -7940,6 +8102,24 @@ function timeChoices() {
   const buttons = choices.map(([minutes, key]) => `<button type="button" class="ghost-btn${matchMinutes === minutes ? " is-on" : ""}" data-duel-time="${minutes}">${dt(key)}</button>`).join("");
   const note = matchMinutes ? dt("timeNote", { n: matchMinutes, half: matchMinutes / 2 }) : dt("timeOffNote");
   return `<div class="duel-times">${buttons}</div><p class="duel-time-note">${escapeHtml(note)}</p>`;
+}
+
+function playChoices() {
+  const sides = ["bot", "pvp"].map((side) => `<button type="button" class="ghost-btn${playSide === side ? " is-on" : ""}" data-duel-side="${side}">${dt(side === "bot" ? "vsBot" : "vsHuman")}</button>`).join("");
+  const levels = playSide === "bot"
+    ? `<div class="duel-times">${["normal", "hard"].map((level) => `<button type="button" class="ghost-btn${botLevel === level ? " is-on" : ""}" data-bot-level="${level}">${dt(level === "hard" ? "botHard" : "botNormal")}</button>`).join("")}</div>`
+    : "";
+  return `<div class="duel-times">${sides}</div>${levels}`;
+}
+
+function guideMarkup() {
+  if (!duel?.guide || duel.winner !== null || duel.draw) return "";
+  const key = duel.phase === "order"
+    ? "guideOrder"
+    : (duel.phase === "mulligan" || duel.handoffNext === "mulligan"
+      ? "guideMulligan"
+      : (duel.phase === "battle" ? "guideBattle" : (duel.phase === "discard" ? "guideDiscard" : "guideAction")));
+  return `<p class="duel-guide">${escapeHtml(dt(key))}<button type="button" class="ghost-btn" data-duel-guide-off="1">${dt("guideOff")}</button></p>`;
 }
 
 function clockMarkup() {
@@ -8089,18 +8269,35 @@ function sandboxClone(state) {
 }
 
 function rememberSandbox(event) {
-  if (duel?.mode !== "sandbox") return;
+  if (!duel) return;
   const button = event?.target?.closest?.("button");
-  if (button?.dataset.duelUndo != null || button?.dataset.lang || button?.dataset.duelLeave != null) return;
+  if (button?.dataset.duelUndo != null || button?.dataset.lang || button?.dataset.duelLeave != null || button?.dataset.duelStart != null || button?.dataset.duelGuideOff != null) return;
   sandboxPast.push(sandboxClone(duel));
-  if (sandboxPast.length > 40) sandboxPast.shift();
+  const cap = duel.mode === "sandbox" ? 40 : 1;
+  while (sandboxPast.length > cap) sandboxPast.shift();
+}
+
+function rewindRecord(rewind) {
+  if (!rewind || rewind.draw || rewind.winner === null || rewind.mode === "sandbox") return;
+  try {
+    const book = duelBook();
+    if (rewind.mode === "bot") {
+      if (rewind.winner === 0) book.bot.w = Math.max(0, book.bot.w - 1);
+      else book.bot.l = Math.max(0, book.bot.l - 1);
+    } else if (rewind.winner === 0) book.pvp.p1 = Math.max(0, book.pvp.p1 - 1);
+    else book.pvp.p2 = Math.max(0, book.pvp.p2 - 1);
+    book.rows.shift();
+    localStorage.setItem("mhr_duel_record", JSON.stringify(book));
+  } catch (error) { /* the board still goes back one step */ }
 }
 
 function undoSandbox() {
   const snap = sandboxPast.pop();
   if (!snap) return;
+  const rewind = duel?.recorded && !snap.recorded ? { mode: duel.mode, winner: duel.winner, draw: duel.draw } : null;
   clearTimeout(duel?.botTimer);
   duel = snap;
+  rewindRecord(rewind);
   renderDuel();
 }
 
@@ -8116,14 +8313,13 @@ function renderDuel() {
       ${langChips()}
       <h2>${dt("title")}</h2>
       ${presetMarkup("player")}
+      ${playChoices()}
       ${presetMarkup("cpu")}
       ${timeChoices()}
       <div class="duel-modes">
-        <button type="button" class="primary-btn" data-duel-start="trial" data-duel-mode="bot">${dt("vsBot")}</button>
-        <button type="button" class="ghost-btn" data-duel-start="builder" data-duel-mode="bot">${dt("vsBotDeck")}</button>
-        <button type="button" class="ghost-btn" data-duel-start="trial" data-duel-mode="pvp">${dt("trial")}</button>
-        <button type="button" class="ghost-btn" data-duel-start="builder" data-duel-mode="pvp">${dt("builder")}</button>
-        <button type="button" class="ghost-btn" data-duel-start="sandbox" data-duel-mode="sandbox">${dt("sandbox")}</button>
+        <button type="button" class="primary-btn" data-duel-start="menu" data-duel-mode="${playSide}">${dt("startPlay")}</button>
+        ${playSide === "bot" ? `<button type="button" class="ghost-btn" data-duel-start="menu" data-duel-mode="bot" data-duel-guide="1">${dt("guideStart")}</button>` : ""}
+        <button type="button" class="ghost-btn" data-duel-start="sandbox">${dt("sandbox")}</button>
       </div>
       ${duelStatsMarkup()}
       <p>${escapeHtml(t("note.duel"))}</p>
@@ -8167,17 +8363,19 @@ function renderDuel() {
     </div>
     <aside class="duel-side">
       ${langChips()}
-      <p class="duel-mode">${escapeHtml(duel.mode === "sandbox" ? dt("sandboxMode") : duel.mode === "bot" ? dt("vsBot") : dt("vsHuman"))}</p>
-      ${duel.mode === "bot" && duel.cpuDeck ? `<p class="duel-cpu">${escapeHtml(dt("cpuUsing", { name: duel.cpuDeck }))}</p>` : ""}
+      <p class="duel-mode">${escapeHtml(duel.mode === "sandbox" ? dt("sandboxMode") : duel.mode === "bot" ? dt(duel.difficulty === "hard" ? "vsBotHard" : "vsBot") : dt("vsHuman"))}</p>
+      ${duel.playerDeck ? `<p class="duel-cpu">${escapeHtml(dt("playerUsing", { name: duel.playerDeck }))}</p>` : ""}
+      ${duel.cpuDeck && duel.mode !== "sandbox" ? `<p class="duel-cpu">${escapeHtml(dt(duel.mode === "bot" ? "cpuUsing" : "foeUsing", { name: duel.cpuDeck }))}</p>` : ""}
       ${win}
+      ${guideMarkup()}
       <p class="duel-hold-hint">${escapeHtml(dt("holdHint"))}</p>
-      <div class="duel-logline">${duel.log.slice(0, 3).map((line) => `<p>${escapeHtml(line)}</p>`).join("")}</div>
+      <div class="duel-logline">${duel.log.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}</div>
       <div class="duel-dock">${actionButtons()}</div>
       <div class="duel-side-foot">
         <button type="button" class="ghost-btn" data-duel-leave="1">${dt("back")}</button>
-        ${duel.mode === "sandbox" ? `<button type="button" class="ghost-btn" data-duel-undo="1" ${sandboxPast.length ? "" : "disabled"}>${dt("sandboxUndo")}</button>` : ""}
+        <button type="button" class="ghost-btn" data-duel-undo="1" ${sandboxPast.length ? "" : "disabled"}>${dt("sandboxUndo")}</button>
         ${duel.winner === null && !duel.draw && duel.mode !== "sandbox" ? `<button type="button" class="ghost-btn" data-duel-concede="1">${dt("concede")}</button>` : ""}
-        <button type="button" class="ghost-btn" data-duel-start="${duel.mode === "sandbox" ? "sandbox" : (duel.source || "trial")}" data-duel-mode="${duel.mode === "sandbox" ? "sandbox" : (duel.mode || "pvp")}">${dt("again")}</button>
+        <button type="button" class="ghost-btn" data-duel-start="${duel.mode === "sandbox" ? "sandbox" : "menu"}" data-duel-mode="${duel.mode === "sandbox" ? "sandbox" : (duel.mode || "pvp")}">${dt("again")}</button>
       </div>
     </aside>
     ${cover}
@@ -8242,7 +8440,7 @@ function actionButtons() {
 function onDuelClick(event) {
   if (lookSuppressClick) {
     lookSuppressClick = false;
-    const leaving = event.target.closest("[data-duel-leave], [data-duel-concede], [data-duel-undo], [data-sandbox-start], [data-sandbox-close]");
+    const leaving = event.target.closest("[data-duel-leave], [data-duel-concede], [data-duel-undo], [data-duel-guide-off], [data-sandbox-start], [data-sandbox-close]");
     if (!leaving) return;
   }
   const button = event.target.closest("button");
@@ -8308,6 +8506,11 @@ function onDuelClick(event) {
     }
     return;
   }
+  if (button.dataset.duelGuideOff != null && duel) {
+    duel.guide = false;
+    renderDuel();
+    return;
+  }
   rememberSandbox(event);
   if (button.dataset.duelUndo != null) {
     undoSandbox();
@@ -8344,12 +8547,24 @@ function onDuelClick(event) {
     renderDuel();
     return;
   }
+  if (button.dataset.duelSide != null && !duel) {
+    playSide = button.dataset.duelSide === "pvp" ? "pvp" : "bot";
+    try { localStorage.setItem("mhr_play_side", playSide); } catch (error) { /* the choice still applies this visit */ }
+    renderDuel();
+    return;
+  }
+  if (button.dataset.botLevel != null && !duel) {
+    botLevel = button.dataset.botLevel === "hard" ? "hard" : "normal";
+    try { localStorage.setItem("mhr_bot_level", botLevel); } catch (error) { /* the choice still applies this visit */ }
+    renderDuel();
+    return;
+  }
   if (button.dataset.duelStart != null) {
     if (button.dataset.duelStart === "sandbox") {
       openSandbox();
       return;
     }
-    startDuel(button.dataset.duelStart, button.dataset.duelMode || "pvp");
+    startDuel(button.dataset.duelStart, button.dataset.duelMode || "pvp", button.dataset.duelGuide === "1");
     renderDuel();
     return;
   }
