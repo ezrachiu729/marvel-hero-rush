@@ -37,6 +37,7 @@ let useFileState = false;
 let stateReady = false;
 const traitZh = new Map();
 
+const BOT_PACE_MS = 800; // 統一節奏：bot 每個行動與效果決策都用中速
 const TYPE_ZH = { TRIG: "触发", AUTO: "常驻", ACTI: "起动", COUNTER: "应对", UNIQUE: "唯一" };
 const ZONE_ZH = { FIELD: "场上", HAND: "手牌", BATTLE: "战区", RETREAT: "撤退", BASE: "基地", WING: "侧翼" };
 const UI = {
@@ -4518,7 +4519,7 @@ function scheduleBotFxPick(kind, index) {
     if (!duel.pending.options || !duel.pending.options[index]) return;
     pickFx(index);
     renderDuel();
-  }, 750);
+  }, BOT_PACE_MS);
 }
 
 function askOptions(job, options) {
@@ -9412,7 +9413,7 @@ function queueBot() {
     if (duel.botSame >= 6) botUnstick();
     else botAct();
     renderDuel();
-  }, 850);
+  }, BOT_PACE_MS);
 }
 
 function actionRemains() {
