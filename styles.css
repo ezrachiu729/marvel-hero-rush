@@ -872,15 +872,26 @@ body.is-dueling #duel-view { flex: 1; min-height: 0; height: auto; display: flex
 .duel-side .ghost-btn, .duel-side .primary-btn, .duel-ask .ghost-btn, .duel-ask .primary-btn { width: 100%; }
 .duel-logline { max-width: none; max-height: 8rem; overflow-y: auto; text-align: left; color: #cbd5e1; font-size: 0.78rem; white-space: normal; }
 .duel-logline p { margin: 0.15rem 0; }
+.duel-guide-note {
+  margin: 0 0 0.55rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.65rem;
+  background: rgba(37, 99, 235, 0.12);
+  color: #1e3a8a;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  text-align: left;
+}
 .duel-guide {
   margin: 0;
-  padding: 0.45rem 0.55rem;
+  padding: 0.55rem 0.65rem;
   border-radius: 0.55rem;
-  background: rgba(37, 99, 235, 0.28);
-  color: #e0e7ff;
-  font-size: 0.78rem;
+  background: rgba(37, 99, 235, 0.32);
+  color: #eef2ff;
+  font-size: 0.84rem;
+  line-height: 1.4;
 }
-.duel-guide .ghost-btn { width: auto; margin-top: 0.35rem; min-height: 2rem; }
+.duel-guide .ghost-btn { width: auto; margin-top: 0.4rem; min-height: 2rem; }
 .deck-curve { margin: 0 0 0.45rem; font-weight: 700; color: #334155; }
 .duel-topbar, .duel-hud {
   display: flex;
@@ -1130,28 +1141,6 @@ button.banner:hover, button.banner.is-open { box-shadow: 0 0 0 2px #fbbf24, inse
 .cpu-preset p { grid-column: 1 / -1; margin: 0; font-size: 0.78rem; color: #e2e8f0; }
 .duel-cpu { margin: 0; color: #e2e8f0; font-size: 0.78rem; }
 .duel-modes { display: flex; flex-wrap: wrap; gap: 0.45rem; justify-content: center; }
-.sandbox-menu { width: min(52rem, 96%); }
-.sandbox-search {
-  width: min(28rem, 100%);
-  border-radius: 0.55rem;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(8, 6, 16, 0.78);
-  color: #f8fafc;
-  padding: 0.45rem 0.6rem;
-}
-.sandbox-hits, .sandbox-row, .sandbox-sides { display: flex; flex-wrap: wrap; gap: 0.35rem; justify-content: center; }
-.sandbox-sides { align-items: flex-start; }
-.sandbox-side {
-  width: min(24rem, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding: 0.55rem;
-  border-radius: 0.7rem;
-  background: rgba(8, 6, 16, 0.45);
-}
-.sandbox-hits .ghost-btn, .sandbox-row .ghost-btn { min-height: 2rem; }
-.sandbox-side .ghost-btn.is-on, .sandbox-hits .ghost-btn.is-on, .sandbox-menu .duel-modes .ghost-btn.is-on { background: #2563eb; border-color: #2563eb; }
 @media (max-width: 800px) {
   body.is-dueling .duel-mat { flex-direction: column; }
   body.is-dueling .mat-brand { display: none; }

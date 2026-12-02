@@ -1789,7 +1789,6 @@ function savedMatchMinutes() {
   return [0, 10, 20, 40].includes(minutes) ? minutes : 40;
 }
 let matchMinutes = savedMatchMinutes();
-let sandbox = null;
 let sandboxPast = [];
 let playSide = "bot";
 let botLevel = "normal";
@@ -1818,30 +1817,37 @@ const DUEL_TEXT = {
   inspectAttach: { zh: "结附", tw: "結附", en: "Attached" },
   again: { zh: "再来一局", tw: "再來一局", en: "Rematch" },
   catalog: { zh: "返回图鉴", tw: "返回圖鑑", en: "Back to catalog" },
-  sandbox: { zh: "沙盒", tw: "沙盒", en: "Sandbox" },
-  sandboxNote: { zh: "摆好两边的牌再开始。两边都由你操作，可以撤销，不计入战绩。", tw: "擺好兩邊的牌再開始。兩邊都由你操作，可以撤銷，不計入戰績。", en: "Set both sides, then start. You play both. Undo is free, and the result is not recorded." },
-  sandboxHand: { zh: "加入手牌", tw: "加入手牌", en: "To hand" },
-  sandboxSet: { zh: "盖到基地", tw: "蓋到基地", en: "Set in base" },
-  sandboxUp: { zh: "正面放上", tw: "正面放上", en: "Play face up" },
-  sandboxRush: { zh: "冲击 {n}", tw: "衝擊 {n}", en: "Rush {n}" },
-  sandboxFirst: { zh: "{name} 先手", tw: "{name} 先手", en: "{name} goes first" },
-  sandboxStart: { zh: "开始试打", tw: "開始試打", en: "Start" },
-  sandboxUndo: { zh: "撤销", tw: "撤銷", en: "Undo" },
+  undo: { zh: "撤销", tw: "撤銷", en: "Undo" },
   startPlay: { zh: "开始对战", tw: "開始對戰", en: "Start" },
   guideStart: { zh: "带我打一局", tw: "帶我打一局", en: "Guide me" },
-  guideOff: { zh: "知道了", tw: "知道了", en: "Got it" },
-  guideOrder: { zh: "先决定谁先手。", tw: "先決定誰先手。", en: "Choose who goes first." },
-  guideMulligan: { zh: "点选手牌可以放回再抽。", tw: "點選手牌可以放回再抽。", en: "Tap cards to put them back and redraw." },
-  guideAction: { zh: "先盖放，再号召，然后结束行动。", tw: "先蓋放，再號召，然後結束行動。", en: "Set, then call, then end the action." },
-  guideBattle: { zh: "点打得到的角色或空位。", tw: "點打得到的角色或空位。", en: "Tap a character or an empty slot you can reach." },
+  guideMenu: { zh: "新手先按这里。用试玩牌组对机器人，旁边会一步一步提示你。", tw: "新手先按這裏。用試玩牌組對機器人，旁邊會一步一步提示你。", en: "New here? Start with this. You get a trial deck vs a bot, with tips as you play." },
+  guideOff: { zh: "关掉提示", tw: "關掉提示", en: "Hide tips" },
+  guideMode: { zh: "新手引导 · 对战机器人", tw: "新手引導 · 對戰機器人", en: "Guided · vs bot" },
+  guideLog: { zh: "新手引导：跟机器人打一局。先把 9 张冲击卡放上时间线，或让对手牌组变成 0 张，就获胜。", tw: "新手引導：跟機器人打一局。先把 9 張衝擊卡放上時間線，或讓對手牌組變成 0 張，就獲勝。", en: "Guided duel vs a bot. Win with 9 impact cards on the timeline, or by emptying the opponent deck." },
+  guideOrder: { zh: "猜拳或拣数字决定谁先手。先手第一回合没有战斗。", tw: "猜拳或揀數字決定誰先手。先手第一回合沒有戰鬥。", en: "Rock-paper-scissors or pick a number to decide who goes first. The first player has no battle on turn 1." },
+  guideMulligan: { zh: "点选手牌可以放回牌组底再抽。想换走的就点选，再按放回并抽返。", tw: "點選手牌可以放回牌組底再抽。想換走的就點選，再按放回並抽返。", en: "Tap cards to put them on the bottom and redraw. Select what you want to change, then redraw." },
+  guideActionDeploy: { zh: "先按「盖放」，把手牌盖到基地。每回合最多盖 1 张。", tw: "先按「蓋放」，把手牌蓋到基地。每回合最多蓋 1 張。", en: "Tap Set, then put 1 hand card face down into BASE. Once per turn." },
+  guideActionCall: { zh: "再按「号召」，把手牌角色放到战区。Lv1–3 直接放；Lv4 以上要先撤退场上角色。", tw: "再按「號召」，把手牌角色放到戰區。Lv1–3 直接放；Lv4 以上要先撤退場上角色。", en: "Tap Call and put a character into battle. Lv1–3 play free. Lv4+ must retreat field cards first." },
+  guideActionEnd: { zh: "盖放和号召做完后，按「结束行动」进入战斗。", tw: "蓋放和號召做完後，按「結束行動」進入戰鬥。", en: "When you are done setting and calling, tap End action to fight." },
+  guideDeploy: { zh: "点一张手牌，盖到基地。", tw: "點一張手牌，蓋到基地。", en: "Tap a hand card to set it face down in BASE." },
+  guideCall: { zh: "点一张手牌来号召。空位会亮起来。", tw: "點一張手牌來號召。空位會亮起來。", en: "Tap a hand card to call. Empty zones light up." },
+  guidePay: { zh: "点场上角色来撤退，等级加起来要刚好等于这张卡。", tw: "點場上角色來撤退，等級加起來要剛好等於這張卡。", en: "Tap field characters to retreat. Their levels must add up exactly to this card." },
+  guidePlace: { zh: "拣一个空位把角色放上去。", tw: "揀一個空位把角色放上去。", en: "Pick an empty zone for this character." },
+  guideMove: { zh: "点一张角色，再点它要移去的位置。", tw: "點一張角色，再點它要移去的位置。", en: "Tap a character, then the zone it should move to." },
+  guideActi: { zh: "点有起动效果的角色或手牌来发动。", tw: "點有起動效果的角色或手牌來發動。", en: "Tap a character or hand card that has an activate effect." },
+  guideArrange: { zh: "攻击前可以调整 1 次战区位置，或直接开始攻击。", tw: "攻擊前可以調整 1 次戰區位置，或直接開始攻擊。", en: "Before attacks, adjust battle positions once, or start attacking." },
+  guideBattle: { zh: "点打得到的角色，或空位的破绽。先锋先打，再侧翼，再后卫。", tw: "點打得到的角色，或空位的破綻。先鋒先打，再側翼，再後衛。", en: "Tap a reachable character, or an empty weakness. Front first, then wings, then back." },
+  guideWing: { zh: "两个侧翼都有角色。选择哪一侧先攻击。", tw: "兩個側翼都有角色。選擇哪一側先攻擊。", en: "Both wings have a character. Choose which one attacks first." },
+  guideAir: { zh: "这张有空袭。要打这个角色，还是把这个位置当破绽？", tw: "這張有空襲。要打這個角色，還是把這個位置當破綻？", en: "This card has Air Strike. Fight the character, or treat the zone as a weakness?" },
   guideDiscard: { zh: "手牌多于 9 张时，点一张弃掉。", tw: "手牌多於 9 張時，點一張棄掉。", en: "If you have more than 9 cards, tap one to discard." },
+  guideCounter: { zh: "对手号召或攻击时，可以从手牌应对。没有就按完成。", tw: "對手號召或攻擊時，可以從手牌應對。沒有就按完成。", en: "When the opponent calls or attacks, you may counter from hand. If not, tap Done." },
+  guideFx: { zh: "先选「发动」或「不发动」。有多个目标时，再拣是哪一张。", tw: "先選「發動」或「不發動」。有多個目標時，再揀是哪一張。", en: "Choose Use it or Skip. If there are several targets, pick one next." },
+  guideDone: { zh: "这一局结束了。可以再来一局，或自己开一般对战。", tw: "這一局結束了。可以再來一局，或自己開一般對戰。", en: "This duel is over. Rematch, or start a normal duel." },
   botNormal: { zh: "普通", tw: "普通", en: "Normal" },
   botHard: { zh: "较难", tw: "較難", en: "Hard" },
   vsBotHard: { zh: "对战机器人 · 较难", tw: "對戰機器人 · 較難", en: "Duel a bot · hard" },
   foeDeck: { zh: "对手牌组", tw: "對手牌組", en: "Opponent deck" },
   foeUsing: { zh: "对手使用：{name}", tw: "對手使用：{name}", en: "Opponent uses: {name}" },
-  sandboxMode: { zh: "沙盒 · 不计战绩", tw: "沙盒 · 不計戰績", en: "Sandbox · not recorded" },
-  sandboxSearch: { zh: "搜卡名或卡号", tw: "搜卡名或卡號", en: "Search name or number" },
   trial: { zh: "双人对战", tw: "雙人對戰", en: "Two players" },
   builder: { zh: "用牌组双人对战", tw: "用牌組雙人對戰", en: "Two players, player 1 uses a built deck" },
   vsBot: { zh: "对战机器人", tw: "對戰機器人", en: "Duel a bot" },
@@ -7260,9 +7266,11 @@ function duelLog(text) {
 }
 
 function startDuel(source, mode, guide) {
-  const versusBot = mode === "bot";
-  const player = playerPack();
-  const cpu = cpuPack();
+  const guided = !!guide;
+  const versusBot = mode === "bot" || guided;
+  const trial = { ids: trialCharacterIds(), impact: null, name: dt("cpuTrial"), used: "trial" };
+  const player = guided ? trial : playerPack();
+  const cpu = guided ? { ids: trialCharacterIds(), impact: null, name: dt("cpuTrial"), used: "trial" } : cpuPack();
   sandboxPast = [];
   duel = {
     uid: 0, serial: 1,
@@ -7276,14 +7284,14 @@ function startDuel(source, mode, guide) {
     handoffNext: "",
     mode: versusBot ? "bot" : "pvp",
     source: "menu",
-    difficulty: versusBot ? botLevel : "",
-    guide: !!guide && versusBot,
+    difficulty: versusBot ? (guided ? "normal" : botLevel) : "",
+    guide: guided,
     recorded: false,
-    clock: matchMinutes ? { limit: matchMinutes, left: [matchMinutes * 30 * 1000, matchMinutes * 30 * 1000], running: null, stamp: performance.now() } : null,
+    clock: guided || !matchMinutes ? null : { limit: matchMinutes, left: [matchMinutes * 30 * 1000, matchMinutes * 30 * 1000], running: null, stamp: performance.now() },
     draw: false,
-    log: [dt("trialLog")],
+    log: [guided ? dt("guideLog") : dt("trialLog")],
   };
-  if (player.used === "builder") duel.log.unshift(dt("builtLog"));
+  if (!guided && player.used === "builder") duel.log.unshift(dt("builtLog"));
 }
 
 function me() { return duel.players[duel.turn]; }
@@ -8636,7 +8644,7 @@ function duelBook() {
 }
 
 function noteDuelResult() {
-  if (!duel || duel.mode === "sandbox" || duel.draw || duel.winner === null || duel.recorded) return;
+  if (!duel || duel.draw || duel.winner === null || duel.recorded) return;
   duel.recorded = true;
   const book = duelBook();
   const mode = duel.mode === "bot" ? "bot" : "pvp";
@@ -8917,7 +8925,7 @@ function actionRemains() {
 function nudgePhase() {
   if (!duel || duel.winner !== null || duel.fx?.length || duel.pending) return false;
   if (duel.mode === "bot" && botReadyPlayer() === 1) return false;
-  if (duel.phase === "handoff" && (duel.mode === "bot" || duel.mode === "sandbox")) {
+  if (duel.phase === "handoff" && duel.mode === "bot") {
     acceptHandoff();
     return true;
   }
@@ -8955,14 +8963,35 @@ function playChoices() {
   return `<div class="duel-times">${sides}</div>${levels}`;
 }
 
+function guideTipKey() {
+  if (!duel?.guide) return "";
+  if (duel.winner !== null || duel.draw) return "guideDone";
+  const pending = duel.pending?.type || "";
+  if (pending === "effect" || pending === "acti-pick" || pending === "notice") return "guideFx";
+  if (pending === "air") return "guideAir";
+  if (pending === "wing-order") return "guideWing";
+  if (duel.phase === "order") return "guideOrder";
+  if (duel.phase === "mulligan" || duel.handoffNext === "mulligan") return "guideMulligan";
+  if (duel.phase === "counter") return "guideCounter";
+  if (duel.phase === "discard") return "guideDiscard";
+  if (duel.phase === "battle") return duel.arranged ? "guideBattle" : "guideArrange";
+  if (duel.phase === "action") {
+    if (pending === "pay") return "guidePay";
+    if (pending === "place" || pending === "base-ask") return "guidePlace";
+    if (pending === "deploy") return "guideDeploy";
+    if (pending === "call") return "guideCall";
+    if (pending === "move") return "guideMove";
+    if (pending === "acti") return "guideActi";
+    if (!duel.deployed) return "guideActionDeploy";
+    if (duel.calls < callLimit()) return "guideActionCall";
+    return "guideActionEnd";
+  }
+  return "guideActionEnd";
+}
+
 function guideMarkup() {
-  if (!duel?.guide || duel.winner !== null || duel.draw) return "";
-  const key = duel.phase === "order"
-    ? "guideOrder"
-    : (duel.phase === "mulligan" || duel.handoffNext === "mulligan"
-      ? "guideMulligan"
-      : (duel.phase === "battle" ? "guideBattle" : (duel.phase === "discard" ? "guideDiscard" : "guideAction")));
-  return `<p class="duel-guide">${escapeHtml(dt(key))}<button type="button" class="ghost-btn" data-duel-guide-off="1">${dt("guideOff")}</button></p>`;
+  if (!duel?.guide) return "";
+  return `<p class="duel-guide">${escapeHtml(dt(guideTipKey()))}<button type="button" class="ghost-btn" data-duel-guide-off="1">${dt("guideOff")}</button></p>`;
 }
 
 function clockMarkup() {
@@ -8982,132 +9011,7 @@ function concedingPlayer() {
   return actingIndex();
 }
 
-function blankSandboxSide() {
-  return { hand: [], van: "", wing0: "", wing1: "", rear: "", base: [], rush: 0 };
-}
-
-function openSandbox() {
-  clearTimeout(duel?.botTimer);
-  duel = null;
-  sandboxPast = [];
-  sandbox = { seat: 0, query: "", pick: "", first: 0, sides: [blankSandboxSide(), blankSandboxSide()] };
-  renderDuel();
-}
-
-function sandboxHits() {
-  const query = sandbox.query.trim().toLowerCase();
-  return cards.filter((card) => {
-    if (isRushCard(card)) return false;
-    if (!query) return false;
-    const blob = `${card.card_no} ${card.name || ""} ${card.name_zh || ""} ${card.name_tw || ""}`.toLowerCase();
-    return blob.includes(query);
-  }).slice(0, 8).map((card) => {
-    const on = card.id === sandbox.pick ? " is-on" : "";
-    return `<button type="button" class="ghost-btn${on}" data-sandbox-pick="${escapeHtml(card.id)}">${escapeHtml(card.card_no)} ${escapeHtml(cardName(card))}</button>`;
-  }).join("");
-}
-
-function sandboxSideMarkup(index) {
-  const side = sandbox.sides[index];
-  const on = sandbox.seat === index ? " is-on" : "";
-  const slot = (key, label) => {
-    const id = side[key];
-    const text = id ? cardById.get(id)?.card_no || id : label;
-    return `<button type="button" class="ghost-btn${id ? " is-on" : ""}" data-sandbox-slot="${key}" data-sandbox-seat="${index}">${escapeHtml(text)}</button>`;
-  };
-  const base = side.base.map((item, at) => `<button type="button" class="ghost-btn is-on" data-sandbox-base="${at}" data-sandbox-seat="${index}">${item.faceDown ? "蓋 " : ""}${escapeHtml(cardById.get(item.id)?.card_no || item.id)}</button>`).join("");
-  const hand = side.hand.map((id, at) => `<button type="button" class="ghost-btn is-on" data-sandbox-hand="${at}" data-sandbox-seat="${index}">${escapeHtml(cardById.get(id)?.card_no || id)}</button>`).join("");
-  return `<section class="sandbox-side${on}">
-    <button type="button" class="ghost-btn${on}" data-sandbox-seat="${index}">${escapeHtml(dt("player", { n: index + 1 }))}</button>
-    <div class="sandbox-row">${slot("van", "FRONT")}${slot("wing0", "WING")}${slot("wing1", "WING")}${slot("rear", "BACK")}</div>
-    <div class="sandbox-row">${base}<button type="button" class="ghost-btn" data-sandbox-put="base" data-sandbox-seat="${index}">BASE</button><button type="button" class="ghost-btn" data-sandbox-put="set" data-sandbox-seat="${index}">${dt("sandboxSet")}</button></div>
-    <div class="sandbox-row">${hand}<button type="button" class="ghost-btn" data-sandbox-put="hand" data-sandbox-seat="${index}">${dt("sandboxHand")}</button></div>
-    <button type="button" class="ghost-btn" data-sandbox-rush="${index}">${dt("sandboxRush", { n: side.rush })}</button>
-  </section>`;
-}
-
-function sandboxMarkup() {
-  const hits = sandboxHits();
-  return `<div class="duel-mat is-menu"><div class="duel-menu sandbox-menu">
-    ${langChips()}
-    <h2>${dt("sandbox")}</h2>
-    <p>${escapeHtml(dt("sandboxNote"))}</p>
-    <input class="sandbox-search" data-sandbox-query="1" value="${escapeHtml(sandbox.query)}" placeholder="${escapeHtml(dt("sandboxSearch"))}">
-    <div class="sandbox-hits" id="sandbox-hits">${hits}</div>
-    <div class="sandbox-sides">${sandboxSideMarkup(0)}${sandboxSideMarkup(1)}</div>
-    <div class="duel-modes">
-      <button type="button" class="ghost-btn${sandbox.first === 0 ? " is-on" : ""}" data-sandbox-first="0">${dt("sandboxFirst", { name: dt("player", { n: 1 }) })}</button>
-      <button type="button" class="ghost-btn${sandbox.first === 1 ? " is-on" : ""}" data-sandbox-first="1">${dt("sandboxFirst", { name: dt("player", { n: 2 }) })}</button>
-      <button type="button" class="primary-btn" data-sandbox-start="1">${dt("sandboxStart")}</button>
-      <button type="button" class="ghost-btn" data-sandbox-close="1">${dt("back")}</button>
-    </div>
-  </div></div>`;
-}
-
-function sandboxPut(where) {
-  const id = sandbox.pick;
-  if (!id || !cardById.get(id) || isRushCard(cardById.get(id))) return;
-  const side = sandbox.sides[sandbox.seat];
-  if (where === "hand") {
-    if (side.hand.length >= 9) return;
-    side.hand.push(id);
-  } else if (where === "base" || where === "set") {
-    if (side.base.length >= 6) return;
-    side.base.push({ id, faceDown: where === "set" });
-  } else if (!side[where]) side[where] = id;
-  renderDuel();
-}
-
-function sandboxPlayer(side) {
-  const impact = shuffleIds(impactIds());
-  const timeline = impact.splice(0, Math.min(8, side.rush));
-  const thaw = (id, faceDown) => {
-    if (!id) return null;
-    const unit = freshUnit(id, faceDown);
-    unit.entered = 0;
-    return unit;
-  };
-  return {
-    name: "",
-    library: shuffleIds(trialCharacterIds()),
-    impact,
-    timeline,
-    hand: side.hand.slice(),
-    retreat: [],
-    void: [],
-    van: thaw(side.van, false),
-    wing0: thaw(side.wing0, false),
-    wing1: thaw(side.wing1, false),
-    rear: thaw(side.rear, false),
-    base: side.base.map((item) => thaw(item.id, item.faceDown)),
-  };
-}
-
-function startSandbox() {
-  const setup = sandbox;
-  duel = {
-    uid: 0, serial: 1,
-    players: [null, null],
-    cpuDeck: "",
-    turn: setup.first, phase: "action", mulligan: 0, mulliganPick: [],
-    order: { method: "", picks: [null, null], seat: 0, reveal: true, pass: false },
-    calls: 0, deployed: false, arranged: false, arranging: false,
-    opening: false, battleQueue: [], battleAt: 0, pending: null, winner: null, fx: [], fxAfter: null, strike: null, wingChosen: false,
-    handoffNext: "",
-    mode: "sandbox",
-    source: "sandbox",
-    recorded: true,
-    clock: null,
-    draw: false,
-    log: [dt("sandboxNote")],
-  };
-  duel.players = [sandboxPlayer(setup.sides[0]), sandboxPlayer(setup.sides[1])];
-  sandbox = null;
-  sandboxPast = [];
-  renderDuel();
-}
-
-function sandboxClone(state) {
+function duelSnapshot(state) {
   return JSON.parse(JSON.stringify(state, (key, value) => (typeof value === "function" ? undefined : value)));
 }
 
@@ -9115,13 +9019,12 @@ function rememberSandbox(event) {
   if (!duel) return;
   const button = event?.target?.closest?.("button");
   if (button?.dataset.duelUndo != null || button?.dataset.lang || button?.dataset.duelLeave != null || button?.dataset.duelStart != null || button?.dataset.duelGuideOff != null) return;
-  sandboxPast.push(sandboxClone(duel));
-  const cap = duel.mode === "sandbox" ? 40 : 1;
-  while (sandboxPast.length > cap) sandboxPast.shift();
+  sandboxPast.push(duelSnapshot(duel));
+  while (sandboxPast.length > 1) sandboxPast.shift();
 }
 
 function rewindRecord(rewind) {
-  if (!rewind || rewind.draw || rewind.winner === null || rewind.mode === "sandbox") return;
+  if (!rewind || rewind.draw || rewind.winner === null) return;
   try {
     const book = duelBook();
     if (rewind.mode === "bot") {
@@ -9147,23 +9050,19 @@ function undoSandbox() {
 function renderDuel() {
   const root = $("duel-view");
   if (!root) return;
-  if (!duel && sandbox) {
-    root.innerHTML = sandboxMarkup();
-    return;
-  }
   if (!duel) {
     root.innerHTML = `<div class="duel-mat is-menu"><div class="duel-menu">
       ${langChips()}
       <h2>${dt("title")}</h2>
+      <p class="duel-guide-note">${escapeHtml(dt("guideMenu"))}</p>
+      <div class="duel-modes">
+        <button type="button" class="primary-btn" data-duel-start="menu" data-duel-mode="bot" data-duel-guide="1">${dt("guideStart")}</button>
+        <button type="button" class="ghost-btn" data-duel-start="menu" data-duel-mode="${playSide}">${dt("startPlay")}</button>
+      </div>
       ${presetMarkup("player")}
       ${playChoices()}
       ${presetMarkup("cpu")}
       ${timeChoices()}
-      <div class="duel-modes">
-        <button type="button" class="primary-btn" data-duel-start="menu" data-duel-mode="${playSide}">${dt("startPlay")}</button>
-        ${playSide === "bot" ? `<button type="button" class="ghost-btn" data-duel-start="menu" data-duel-mode="bot" data-duel-guide="1">${dt("guideStart")}</button>` : ""}
-        <button type="button" class="ghost-btn" data-duel-start="sandbox">${dt("sandbox")}</button>
-      </div>
       ${duelStatsMarkup()}
       <p>${escapeHtml(t("note.duel"))}</p>
       <button type="button" class="ghost-btn" data-duel-leave="1">${dt("catalog")}</button>
@@ -9206,9 +9105,9 @@ function renderDuel() {
     </div>
     <aside class="duel-side">
       ${langChips()}
-      <p class="duel-mode">${escapeHtml(duel.mode === "sandbox" ? dt("sandboxMode") : duel.mode === "bot" ? dt(duel.difficulty === "hard" ? "vsBotHard" : "vsBot") : dt("vsHuman"))}</p>
+      <p class="duel-mode">${escapeHtml(duel.guide ? dt("guideMode") : duel.mode === "bot" ? dt(duel.difficulty === "hard" ? "vsBotHard" : "vsBot") : dt("vsHuman"))}</p>
       ${duel.playerDeck ? `<p class="duel-cpu">${escapeHtml(dt("playerUsing", { name: duel.playerDeck }))}</p>` : ""}
-      ${duel.cpuDeck && duel.mode !== "sandbox" ? `<p class="duel-cpu">${escapeHtml(dt(duel.mode === "bot" ? "cpuUsing" : "foeUsing", { name: duel.cpuDeck }))}</p>` : ""}
+      ${duel.cpuDeck ? `<p class="duel-cpu">${escapeHtml(dt(duel.mode === "bot" ? "cpuUsing" : "foeUsing", { name: duel.cpuDeck }))}</p>` : ""}
       ${win}
       ${guideMarkup()}
       <p class="duel-hold-hint">${escapeHtml(dt("holdHint"))}</p>
@@ -9216,9 +9115,9 @@ function renderDuel() {
       <div class="duel-dock">${actionButtons()}</div>
       <div class="duel-side-foot">
         <button type="button" class="ghost-btn" data-duel-leave="1">${dt("back")}</button>
-        <button type="button" class="ghost-btn" data-duel-undo="1" ${sandboxPast.length ? "" : "disabled"}>${dt("sandboxUndo")}</button>
-        ${duel.winner === null && !duel.draw && duel.mode !== "sandbox" ? `<button type="button" class="ghost-btn" data-duel-concede="1">${dt("concede")}</button>` : ""}
-        <button type="button" class="ghost-btn" data-duel-start="${duel.mode === "sandbox" ? "sandbox" : "menu"}" data-duel-mode="${duel.mode === "sandbox" ? "sandbox" : (duel.mode || "pvp")}">${dt("again")}</button>
+        <button type="button" class="ghost-btn" data-duel-undo="1" ${sandboxPast.length ? "" : "disabled"}>${dt("undo")}</button>
+        ${duel.winner === null && !duel.draw ? `<button type="button" class="ghost-btn" data-duel-concede="1">${dt("concede")}</button>` : ""}
+        <button type="button" class="ghost-btn" data-duel-start="menu" data-duel-mode="${duel.mode || "pvp"}"${duel.guide ? " data-duel-guide=\"1\"" : ""}>${dt("again")}</button>
       </div>
     </aside>
     ${cover}
@@ -9283,72 +9182,12 @@ function actionButtons() {
 function onDuelClick(event) {
   if (lookSuppressClick) {
     lookSuppressClick = false;
-    const leaving = event.target.closest("[data-duel-leave], [data-duel-concede], [data-duel-undo], [data-duel-guide-off], [data-sandbox-start], [data-sandbox-close]");
+    const leaving = event.target.closest("[data-duel-leave], [data-duel-concede], [data-duel-undo], [data-duel-guide-off]");
     if (!leaving) return;
   }
   const button = event.target.closest("button");
   if (!button || !$("duel-view").contains(button)) return;
   if (button.dataset.lang) return;
-  if (sandbox && !duel) {
-    if (button.dataset.sandboxClose != null) {
-      sandbox = null;
-      renderDuel();
-      return;
-    }
-    if (button.dataset.sandboxSeat != null && button.dataset.sandboxSlot == null && button.dataset.sandboxBase == null && button.dataset.sandboxHand == null && button.dataset.sandboxPut == null) {
-      sandbox.seat = Number(button.dataset.sandboxSeat);
-      renderDuel();
-      return;
-    }
-    if (button.dataset.sandboxPick != null) {
-      sandbox.pick = button.dataset.sandboxPick;
-      if (button.dataset.sandboxSeat == null) sandbox.seat = sandbox.seat;
-      renderDuel();
-      return;
-    }
-    if (button.dataset.sandboxFirst != null) {
-      sandbox.first = Number(button.dataset.sandboxFirst);
-      renderDuel();
-      return;
-    }
-    if (button.dataset.sandboxRush != null) {
-      const side = sandbox.sides[Number(button.dataset.sandboxRush)];
-      side.rush = (side.rush + 1) % 9;
-      renderDuel();
-      return;
-    }
-    if (button.dataset.sandboxPut != null) {
-      sandbox.seat = Number(button.dataset.sandboxSeat);
-      sandboxPut(button.dataset.sandboxPut);
-      return;
-    }
-    if (button.dataset.sandboxSlot != null) {
-      sandbox.seat = Number(button.dataset.sandboxSeat);
-      const side = sandbox.sides[sandbox.seat];
-      if (side[button.dataset.sandboxSlot]) side[button.dataset.sandboxSlot] = "";
-      else {
-        sandboxPut(button.dataset.sandboxSlot);
-        return;
-      }
-      renderDuel();
-      return;
-    }
-    if (button.dataset.sandboxBase != null) {
-      sandbox.sides[Number(button.dataset.sandboxSeat)].base.splice(Number(button.dataset.sandboxBase), 1);
-      renderDuel();
-      return;
-    }
-    if (button.dataset.sandboxHand != null) {
-      sandbox.sides[Number(button.dataset.sandboxSeat)].hand.splice(Number(button.dataset.sandboxHand), 1);
-      renderDuel();
-      return;
-    }
-    if (button.dataset.sandboxStart != null) {
-      startSandbox();
-      return;
-    }
-    return;
-  }
   if (button.dataset.duelGuideOff != null && duel) {
     duel.guide = false;
     renderDuel();
@@ -9403,10 +9242,6 @@ function onDuelClick(event) {
     return;
   }
   if (button.dataset.duelStart != null) {
-    if (button.dataset.duelStart === "sandbox") {
-      openSandbox();
-      return;
-    }
     startDuel(button.dataset.duelStart, button.dataset.duelMode || "pvp", button.dataset.duelGuide === "1");
     renderDuel();
     return;
@@ -9962,13 +9797,6 @@ function bindEvents() {
   });
   $("btn-reset").addEventListener("click", resetFilters);
   $("duel-view").addEventListener("click", onDuelClick);
-  $("duel-view").addEventListener("input", (event) => {
-    const box = event.target.closest("[data-sandbox-query]");
-    if (!box || !sandbox || duel) return;
-    sandbox.query = box.value;
-    const list = document.getElementById("sandbox-hits");
-    if (list) list.innerHTML = sandboxHits();
-  });
   $("duel-view").addEventListener("change", (event) => {
     const select = event.target.closest("select[data-cpu-deck], select[data-player-deck]");
     if (!select || duel) return;
