@@ -4182,6 +4182,7 @@ function applyRef(job, step, ref) {
 }
 
 function mayPass(job, step) {
+  if (job?.accepted) return false;
   if (step?.optional) return true;
   return !!(step?.cost && job.script?.optional && job.step === 0);
 }
@@ -4948,13 +4949,19 @@ function retreatAttachedAt(host, index, job) {
   if (!item) return;
   host.attached.splice(index, 1);
   duel.players[item.owner]?.retreat.push(item.id);
+  queueWatch("self-retreat", item.id, item.owner, { from: "field" });
+  queueWatch("ally-retreat", item.id, item.owner, { from: "field" });
   duelLog(dt("fxRetreat", { card: fxNo(job), target: idNo(item.id) }));
 }
 
 function runClearAttach(job, step) {
   const host = findByUid(job.context.attachedHost)?.unit;
   if (!host?.attached || host.attached.length < 2) return "ok";
-  const keep = host.attached.length - 1;
+  let keep = -1;
+  host.attached.forEach((item, index) => {
+    if (item.id === job.script.cardId && item.owner === job.owner) keep = index;
+  });
+  if (keep < 0) keep = host.attached.length - 1;
   const others = host.attached.map((item, index) => ({ item, index })).filter((row) => row.index !== keep);
   if (!others.length) return "ok";
   if (step.all || others.length === 1) {
@@ -4978,21 +4985,14 @@ function runClearAttach(job, step) {
 function runAttachFrom(job, step) {
   const found = findByUid(job.uid);
   const onField = !!(found?.unit && found.unit.id === job.script.cardId && (step.from || "field") === "field");
-  if (!onField) {
-    job.attachFrom = step.from && step.from !== "field" ? step.from : "retreat";
-    const refs = hostRefsFor(job, step);
-    if (!refs.length) {
-      duelLog(dt("fxNone"));
-      return step.cost ? "fail" : "ok";
-    }
-    if (refs.length === 1 && !mayPass(job, step)) return finishAttachFrom(job, refs[0]);
-    return askFx(job, refs, "pick");
-  }
-  const refs = hostRefsFor(job, step).filter((ref) => ref.uid !== found.unit.uid);
+  if (!onField) job.attachFrom = step.from && step.from !== "field" ? step.from : "retreat";
+  let refs = hostRefsFor(job, step);
+  if (onField) refs = refs.filter((ref) => ref.uid !== found.unit.uid);
   if (!refs.length) {
     duelLog(dt("fxNone"));
     return step.cost ? "fail" : "ok";
   }
+  if ((step.optional || step.ask) && !job.accepted) return askFx(job, [], "confirm");
   if (refs.length === 1 && !mayPass(job, step)) return finishAttachFrom(job, refs[0]);
   return askFx(job, refs, "pick");
 }
@@ -6015,6 +6015,8 @@ function runEachTop(job) {
     duelLog(dt("fxNone"));
     return "ok";
   }
+  const step = job.script.steps[job.step];
+  if ((step?.optional || step?.ask) && !job.accepted) return askFx(job, [], "confirm");
   const lift = (ref) => {
     const found = findByUid(ref.uid);
     if (!found?.unit) return;
@@ -6022,16 +6024,17 @@ function runEachTop(job) {
     found.player[found.key] = null;
     found.player.library.unshift(found.unit.id);
   };
-  if (pairs.length === 1 && pairs[0][0].length === 1 && pairs[0][1].length === 1) {
-    lift(pairs[0][0][0]);
-    lift(pairs[0][1][0]);
+  const options = [];
+  pairs.forEach((sides) => sides[0].forEach((left) => sides[1].forEach((right) => {
+    const tag = (ref) => `${playerName(ref.playerIndex)} ${cardLabel(cardById.get(ref.id))} Lv${cardLevel(cardById.get(ref.id))} · ${moveSlotLabel(ref.key)}`;
+    options.push({ eachTop: [left, right], label: `${tag(left)} / ${tag(right)}` });
+  })));
+  if (options.length === 1 && !mayPass(job, step)) {
+    options[0].eachTop.forEach(lift);
     markOnce(job);
     return "ok";
   }
-  const options = [];
-  pairs.forEach((sides) => sides[0].forEach((left) => sides[1].forEach((right) => {
-    options.push({ eachTop: [left, right], label: `${idNo(left.id)} / ${idNo(right.id)}` });
-  })));
+  if (mayPass(job, step)) options.push({ pass: true, label: dt("fxPass") });
   return askOptions(job, options);
 }
 
@@ -6712,6 +6715,7 @@ function pumpFx() {
       }
       const outcome = runStep(job, step);
       if (outcome === "wait") return;
+      job.accepted = false;
       if (outcome === "fail" || outcome === "stop") {
         duel.fx.shift();
         if (duel.pending?.type === "notice") return;
@@ -6844,7 +6848,10 @@ function settleFx(outcome) {
   if (outcome === "wait") return;
   if (outcome === "stop") duel.fx = [];
   else if (outcome === "fail") duel.fx.shift();
-  else job.step += 1;
+  else {
+    job.step += 1;
+    job.accepted = false;
+  }
   pumpFx();
 }
 
@@ -7968,7 +7975,8 @@ function resolveAttack(targetKey, airMode) {
   const attacker = player[fromKey];
   const target = legalTargets(fromKey).find((item) => item.key === targetKey);
   if (!attacker || !target) return;
-  if (!airMode && target.unit && !target.unit.faceDown && unitHas(attacker, "air")) {
+  if (unitHas(attacker, "onlyLv6") && (airMode === "breach" || target.breach || !target.unit || target.unit.faceDown || cardLevel(cardById.get(target.unit.id)) !== 6)) return;
+  if (!airMode && target.unit && !target.unit.faceDown && unitHas(attacker, "air") && !unitHas(attacker, "onlyLv6")) {
     duel.pending = { type: "air", targetKey };
     return;
   }
