@@ -4187,6 +4187,15 @@ function mayPass(job, step) {
   return !!(step?.cost && job.script?.optional && job.step === 0);
 }
 
+function shouldConfirm(job, step) {
+  if (!step || job?.accepted || step.op === "note" || step.op === "else-branch") return false;
+  if (job.heldId || job.heldUnit || job.looked || (job.heldPicks && job.heldPicks.length)) return false;
+  const opened = job.script?.when === "acti" || job.script?.counter;
+  if (opened && job.step === 0) return false;
+  if (step.optional || step.ask) return true;
+  return !!(job.script?.optional && job.step === 0);
+}
+
 function askFx(job, refs, mode) {
   const card = cardById.get(job.script.cardId);
   const options = mode === "confirm"
@@ -6395,9 +6404,7 @@ function runStep(job, step) {
   }
   if (step.ifPlacedLv && (job.context.placedLevel || 0) < step.ifPlacedLv) return "ok";
   if (step.stepGate && !looseGateOk({ looseGate: step.stepGate, gateName: step.stepGateName, gateFeature: step.stepGateFeature, gateN: step.stepGateN, cardId: job.script.cardId }, job.owner, findByUid(job.uid)?.unit)) return "ok";
-  if ((step.ask || (step.optional && (step.op === "place-self" || step.op === "retreat-self" || step.op === "attach-hand" || step.op === "attach-between" || step.op === "attach-foe" || step.op === "move-zone" || step.op === "prune-self"))) && !job.accepted && ["power", "range", "level", "retreat-unit", "retreat-self", "discard-self", "prune", "prune-self", "skip-battle", "swap", "place-self", "silence", "grant", "attach-hand", "attach-between", "attach-foe", "move-zone"].includes(step.op)) {
-    return askFx(job, [], "confirm");
-  }
+  if (shouldConfirm(job, step)) return askFx(job, [], "confirm");
   if (step.op === "note") return "ok";
   if (step.op === "retarget") return runRetarget(job);
   if (step.op === "place-that") return runPlaceThat(job, step);
