@@ -1838,15 +1838,6 @@ const DUEL_TEXT = {
   botNormal: { zh: "普通", tw: "普通", en: "Normal" },
   botHard: { zh: "较难", tw: "較難", en: "Hard" },
   vsBotHard: { zh: "对战机器人 · 较难", tw: "對戰機器人 · 較難", en: "Duel a bot · hard" },
-  deckWeb: { zh: "结网", tw: "結網", en: "Web" },
-  deckAggro: { zh: "快攻", tw: "快攻", en: "Aggro" },
-  deckGuard: { zh: "防守", tw: "防守", en: "Defense" },
-  planTrial: { zh: "随机牌，用来熟悉怎么获胜。", tw: "隨機牌，用來熟悉怎麼獲勝。", en: "A random deck for learning how a duel is won." },
-  planWeb: { zh: "先出同特征的角色，再让效果接上去。", tw: "先出同特徵的角色，再讓效果接上去。", en: "Play the same trait, then chain the effects." },
-  planAggro: { zh: "多叫低费用，尽快放上冲击卡。", tw: "多叫低費用，盡快放上衝擊卡。", en: "Call cheap characters and put impact cards on the timeline." },
-  planGuard: { zh: "先用低费挡住，再撤退它们叫出大牌。", tw: "先用低費擋住，再撤退它們叫出大牌。", en: "Block with cheap characters, then retreat them to call a big one." },
-  planReach: { zh: "攻击距离比较远，可以打到后排。", tw: "攻擊距離比較遠，可以打到後排。", en: "Longer range can reach the back row." },
-  planMix: { zh: "曲线比较平均。", tw: "曲線比較平均。", en: "A balanced curve." },
   foeDeck: { zh: "对手牌组", tw: "對手牌組", en: "Opponent deck" },
   foeUsing: { zh: "对手使用：{name}", tw: "對手使用：{name}", en: "Opponent uses: {name}" },
   sandboxMode: { zh: "沙盒 · 不计战绩", tw: "沙盒 · 不計戰績", en: "Sandbox · not recorded" },
@@ -7128,7 +7119,8 @@ function deckIdsFromBuilder() {
 
 function cpuPreset() {
   try {
-    return localStorage.getItem("mhr_cpu_deck") || "trial";
+    const saved = localStorage.getItem("mhr_cpu_deck") || "trial";
+    return saved.startsWith("built:") ? "trial" : saved;
   } catch (error) {
     return "trial";
   }
@@ -7142,7 +7134,8 @@ function setCpuPreset(value) {
 
 function playerPreset() {
   try {
-    return localStorage.getItem("mhr_player_deck") || "builder";
+    const saved = localStorage.getItem("mhr_player_deck") || "builder";
+    return saved.startsWith("built:") ? "builder" : saved;
   } catch (error) {
     return "builder";
   }
@@ -7188,93 +7181,10 @@ async function loadSharedForDuel() {
   } catch (error) { /* the menu keeps trial, current, and saved decks */ }
 }
 
-function practiceIds(kind) {
-  const pool = cards.filter((card) => !isRushCard(card) && cardLevel(card) >= 1 && cardLevel(card) <= 6 && (card.attribute || "").trim());
-  const want = kind === "guard"
-    ? [[1, 8], [2, 6], [3, 4], [4, 6], [5, 4], [6, 2]]
-    : kind === "aggro"
-      ? [[1, 12], [2, 10], [3, 6], [4, 2]]
-      : [[1, 9], [2, 8], [3, 6], [4, 4], [5, 2], [6, 1]];
-  const matches = (card) => {
-    if (kind === "web") return splitTraits(card.feature).includes("Web");
-    if (kind === "aggro") return cardLevel(card) <= 3;
-    return cardLevel(card) >= 4;
-  };
-  const colors = new Map();
-  pool.forEach((card) => {
-    if (!matches(card)) return;
-    const color = card.attribute.trim();
-    colors.set(color, (colors.get(color) || 0) + 1);
-  });
-  const chosen = [...colors.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([color]) => color);
-  const ordered = pool.filter((card) => chosen.includes(card.attribute.trim())).sort((a, b) => {
-    const pref = Number(matches(b)) - Number(matches(a));
-    return pref || (a.card_no || "").localeCompare(b.card_no || "");
-  });
-  const ids = [];
-  const used = new Map();
-  const take = (card) => {
-    if (!card || ids.length >= 30) return false;
-    const count = used.get(card.id) || 0;
-    if (count >= 3) return false;
-    used.set(card.id, count + 1);
-    ids.push(card.id);
-    return true;
-  };
-  want.forEach(([level, count]) => {
-    const picks = ordered.filter((card) => cardLevel(card) === level);
-    let got = 0;
-    let round = 0;
-    while (got < count && picks.length && round < picks.length * 3) {
-      if (take(picks[round % picks.length])) got += 1;
-      round += 1;
-    }
-  });
-  let round = 0;
-  while (ids.length < 30 && ordered.length && round < ordered.length * 3) {
-    take(ordered[round % ordered.length]);
-    round += 1;
-  }
-  return ids;
-}
-
-function inferredPlanKey(ids) {
-  let low = 0;
-  let high = 0;
-  let web = 0;
-  let reach = 0;
-  (ids || []).forEach((id) => {
-    const card = cardById.get(id);
-    if (!card) return;
-    const level = cardLevel(card);
-    if (level <= 3) low += 1;
-    else high += 1;
-    if (splitTraits(card.feature).includes("Web")) web += 1;
-    if (cardRange(card) >= 2) reach += 1;
-  });
-  const total = Math.max(1, (ids || []).length);
-  if (web / total >= 0.35) return "planWeb";
-  if (low >= high * 2 && high <= 6) return "planAggro";
-  if (high > low) return "planGuard";
-  if (reach / total >= 0.45) return "planReach";
-  return "planMix";
-}
-
-function deckPlanText(picked, pack) {
-  if (!pack || pack.used === "trial" || picked === "trial") return dt("planTrial");
-  if (picked === "built:web") return dt("planWeb");
-  if (picked === "built:aggro") return dt("planAggro");
-  if (picked === "built:guard") return dt("planGuard");
-  return dt(inferredPlanKey(pack.ids));
-}
-
 function deckChoices(includeTrial) {
   const options = [];
   if (includeTrial) options.push({ value: "trial", label: dt("cpuTrial") });
   options.push({ value: "builder", label: dt("cpuCurrent") });
-  options.push({ value: "built:web", label: dt("deckWeb") });
-  options.push({ value: "built:aggro", label: dt("deckAggro") });
-  options.push({ value: "built:guard", label: dt("deckGuard") });
   Object.keys(getSavedDecks()).sort((a, b) => a.localeCompare(b)).forEach((name) => {
     options.push({ value: `saved:${name}`, label: name });
   });
@@ -7285,13 +7195,6 @@ function deckChoices(includeTrial) {
 }
 
 function pileFromChoice(picked) {
-  if (picked.startsWith("built:")) {
-    const kind = picked.slice(6);
-    const nameKey = kind === "web" ? "deckWeb" : kind === "aggro" ? "deckAggro" : "deckGuard";
-    const counts = {};
-    practiceIds(kind).forEach((id) => { counts[id] = (counts[id] || 0) + 1; });
-    return { deck: counts, rush: {}, name: dt(nameKey) };
-  }
   if (picked === "builder") return { deck, rush, name: dt("cpuCurrent") };
   if (picked.startsWith("saved:")) {
     const name = picked.slice(6);
@@ -7331,7 +7234,7 @@ function presetMarkup(kind) {
   const fellBack = pack.used === "trial" && current !== "trial";
   const label = cpu ? (playSide === "pvp" ? "foeDeck" : "cpuDeck") : "playerDeck";
   const using = cpu ? (playSide === "pvp" ? "foeUsing" : "cpuUsing") : "playerUsing";
-  const hint = fellBack ? dt("cpuShort") : `${dt(using, { name: pack.name })} ${deckPlanText(current, pack)}`;
+  const hint = fellBack ? dt("cpuShort") : dt(using, { name: pack.name });
   const opts = options.map((opt) => `<option value="${escapeHtml(opt.value)}"${opt.value === current ? " selected" : ""}>${escapeHtml(opt.label)}</option>`).join("");
   const attr = cpu ? "data-cpu-deck" : "data-player-deck";
   return `<label class="cpu-preset"><span>${escapeHtml(dt(label))}</span><select ${attr}>${opts}</select><p>${escapeHtml(hint)}</p></label>`;
