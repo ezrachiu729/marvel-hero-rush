@@ -2953,6 +2953,7 @@ const TRIG_PATTERNS = [
   { re: /^When this card enters the field by calling, you may discard 1 of your cards in HAND\. If you do, 1 of your opponent's characters with Lv(\d+) or below in BATTLE gets Power([+-]\d+) in this turn\.?$/i, build: (m) => ({ when: "call", optional: true, steps: [{ op: "discard-hand", cost: true }, { op: "power", side: "foe-battle", amount: Number(m[2]), lvMax: Number(m[1]) }] }) },
   { re: /^When this card enters the field, you discard the top (\d+) cards of your deck\. If you do, 1 of your opponent's characters in BATTLE gets Power-X000\. X is the total value of Lv of the cards you discard by this effect\.?$/i, build: (m) => ({ when: "enter", optional: false, steps: [{ op: "mill", n: Number(m[1]), cost: true }, { op: "power", side: "foe-battle", amountFrom: "levels" }] }) },
   { re: /^When this card attacks, you may prune 1 of your characters in RETREAT\. If you do, this card's target gets Power([+-]\d+) this turn\.?$/i, build: (m) => ({ when: "attack", optional: true, steps: [{ op: "prune", side: "self", zone: "retreat", kind: "character", cost: true }, { op: "power", side: "target", amount: Number(m[1]) }] }) },
+  { re: /^When this card enters the field by calling, you may prune 1 of your purple characters in RETREAT\. If you do, this card gets Power\+X this turn\. X is the Power value of 1 of your characters on BATTLE\. If this card is on FRONT, the X of this effect changes to the total values of Power of your characters on BATTLE\.?$/i, build: () => ({ when: "call", optional: true, steps: [{ op: "prune", side: "self", zone: "retreat", kind: "character", color: "Purple", cost: true }, { op: "power", side: "self", amountFrom: "battle-power", sign: 1, frontTotal: true }] }) },
   { re: /^When this card enters the field by calling, you may prune 1 of your purple characters in RETREAT\. If you do, all your opponent's characters on BATTLE get Power([+-]\d+) this turn\.?$/i, build: (m) => ({ when: "call", optional: true, steps: [{ op: "prune", side: "self", zone: "retreat", kind: "character", color: "Purple", cost: true }, { op: "power", side: "all-foe-battle", amount: Number(m[1]) }] }) },
   { re: /^When this card enters the field, 1 of your characters on BATTLE gets R\+(\d+) and Power\+(\d+) this turn\.?$/i, build: (m) => ({ when: "enter", optional: false, steps: [{ op: "buff", range: Number(m[1]), power: Number(m[2]) }] }) },
   { re: /^When this card enters the field, you may discard the top (\d+) cards? of your deck\. If you do, 1 of your opponent's characters on BATTLE gets Power([+-]\d+) this turn\.?$/i, build: (m) => ({ when: "enter", optional: true, steps: [{ op: "mill", n: Number(m[1]), ask: true, cost: true }, { op: "power", side: "foe-battle", amount: Number(m[2]) }] }) },
@@ -4200,7 +4201,11 @@ function effectAmount(job, step) {
   if (step.amountFrom === "picked-power") amount = (step.sign || 1) * (job.context.savedPower || cardPower(cardById.get(job.context.focusId)));
   if (step.amountFrom === "battle-power") {
     const player = duel.players[job.owner];
-    amount = (step.sign || 1) * BATTLE_KEYS.reduce((sum, key) => sum + (player[key] && !player[key].faceDown ? unitPower(player[key]) : 0), 0);
+    const powers = BATTLE_KEYS.map((key) => player[key]).filter((unit) => unit && !unit.faceDown).map((unit) => unitPower(unit));
+    const found = job.uid ? findByUid(job.uid) : null;
+    const onFront = found?.key === "van";
+    const total = powers.reduce((sum, value) => sum + value, 0);
+    amount = (step.sign || 1) * (step.frontTotal && !onFront ? Math.max(0, ...powers) : total);
   }
   if (step.amountFrom === "host-power") {
     const host = attachedHost(job.owner, job.script?.cardId);
