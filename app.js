@@ -60,6 +60,8 @@ const UI = {
   "auth.titleLogin": { zh: "登录后可以储存牌组、记录已拥有的卡，以及载入牌组和查看私人牌组。", tw: "登入後可以儲存牌組、記錄已擁有的卡，以及載入牌組同查看私人牌組。", en: "Log in to save decks, track owned cards, load a deck, and see private decks." },
   "auth.titleRegister": { zh: "注册后可以储存牌组、记录已拥有的卡，以及把牌组设为私人或公开。", tw: "註冊後可以儲存牌組、記錄已擁有的卡，以及把牌組設為私人或公開。", en: "Sign up to save decks, track owned cards, and choose private or public." },
   "auth.fail": { zh: "登录失败", tw: "登入失敗", en: "Could not log in" },
+  "auth.working": { zh: "处理中…", tw: "處理中…", en: "Working…" },
+  "auth.network": { zh: "连不到服务器：这个网址没有后端。请用有服务器的网址（本机可用 http://127.0.0.1:8766）。", tw: "連不到伺服器：這個網址沒有後端。請用有伺服器的網址（本機可用 http://127.0.0.1:8766）。", en: "Cannot reach the server: this URL has no backend. Use a server-backed URL (locally http://127.0.0.1:8766)." },
   "auth.badLogin": { zh: "账号或密码不正确", tw: "帳號或密碼不正確", en: "Incorrect username or password" },
   "auth.taken": { zh: "这个账号已经有人用", tw: "這個帳號已經有人用", en: "That username is already taken" },
   "auth.rules": { zh: "账号需 2–24 字，密码至少 4 字", tw: "帳號需 2–24 字，密碼至少 4 字", en: "Username must be 2–24 characters, and the password at least 4" },
@@ -1792,16 +1794,33 @@ function setAuthMode(mode) {
 async function submitAuth(event) {
   event.preventDefault();
   $("auth-msg").textContent = "";
-  const response = await apiFetch(authMode === "register" ? "/api/auth/register" : "/api/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: $("auth-user").value.trim(), password: $("auth-pass").value }),
-  });
-  const data = await response.json();
+  const submitBtn = $("auth-submit");
+  const label = submitBtn.textContent;
+  submitBtn.disabled = true;
+  submitBtn.textContent = t("auth.working");
+  let response;
+  let data = {};
+  try {
+    response = await apiFetch(authMode === "register" ? "/api/auth/register" : "/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: $("auth-user").value.trim(), password: $("auth-pass").value }),
+    });
+    data = await response.json();
+  } catch (error) {
+    submitBtn.disabled = false;
+    submitBtn.textContent = label;
+    $("auth-msg").textContent = t("auth.network");
+    return;
+  }
   if (!response.ok) {
+    submitBtn.disabled = false;
+    submitBtn.textContent = label;
     $("auth-msg").textContent = serverText(data.error) || t("auth.fail");
     return;
   }
+  submitBtn.disabled = false;
+  submitBtn.textContent = label;
   currentUser = data.user;
   rememberToken(data.token);
   stripeReady = !!data.stripe;
