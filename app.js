@@ -1874,6 +1874,17 @@ const DUEL_TEXT = {
   logToggle: { zh: "对局记录", tw: "對局記錄", en: "Duel log" },
   endSeed: { zh: "对局种子", tw: "對局種子", en: "Match seed" },
   endCopy: { zh: "复制种子", tw: "複製種子", en: "Copy seed" },
+  lbTitle: { zh: "排行榜", tw: "排行榜", en: "Leaderboard" },
+  lbSub: { zh: "近 {days} 天 · 已完成對戰", tw: "近 {days} 天 · 已完成對戰", en: "Last {days} days · finished" },
+  lbRate: { zh: "勝率", tw: "勝率", en: "Win rate" },
+  lbEmpty: { zh: "還沒有已完成的對戰，打完一局就會出現。", tw: "還沒有已完成的對戰，打完一局就會出現。", en: "No finished matches yet." },
+  histTitle: { zh: "最近對戰", tw: "最近對戰", en: "Recent matches" },
+  histEmpty: { zh: "還沒有對戰記錄。", tw: "還沒有對戰記錄。", en: "No match history yet." },
+  histWin: { zh: "勝", tw: "勝", en: "W" },
+  metaTitle: { zh: "牌組使用率", tw: "牌組使用率", en: "Deck usage" },
+  metaSub: { zh: "近 {days} 天 · {total} 次出戰", tw: "近 {days} 天 · {total} 次出戰", en: "Last {days} days · {total}" },
+  metaEmpty: { zh: "還沒有牌組數據。", tw: "還沒有牌組數據。", en: "No deck data yet." },
+  boardRefresh: { zh: "更新數據", tw: "更新數據", en: "Refresh" },
   sharedPromoTitle: { zh: "喜歡「{deck}」？", tw: "喜歡「{deck}」？", en: "Like “{deck}”?" },
   sharedPromoText: { zh: "登入就可以把这副牌存成自己的牌组，随时编辑、分享。", tw: "登入就可以把這副牌存成自己的牌組，隨時編輯、分享。", en: "Log in to save it as your own deck — edit and share it anytime." },
   sharedPromoSave: { zh: "存成我的牌组", tw: "存成我的牌組", en: "Save as my deck" },
@@ -9914,6 +9925,67 @@ function pvpMyTurn() {
   return !!duel && duel.mode === "pvp" && duel.turn === 0;
 }
 
+const pvpBoard = { data: null, at: 0, loading: false };
+
+async function loadPvpBoard(force) {
+  if (pvpBoard.loading) return;
+  if (!force && pvpBoard.data && Date.now() - pvpBoard.at < 30000) return;
+  pvpBoard.loading = true;
+  try {
+    const [lb, hist, meta] = await Promise.all([
+      apiFetch("/api/pvp/leaderboard?days=30&limit=8", {}).then((r) => r.json()),
+      apiFetch("/api/pvp/history?limit=6", {}).then((r) => r.json()),
+      apiFetch("/api/pvp/meta?days=90", {}).then((r) => r.json()),
+    ]);
+    pvpBoard.data = { lb, hist, meta };
+    pvpBoard.at = Date.now();
+  } catch (err) {
+    pvpBoard.data = { error: true };
+  } finally {
+    pvpBoard.loading = false;
+    if (screen === "duel" && !duel) renderDuel();
+  }
+}
+
+function pvpBoardMarkup() {
+  if (/\.github\.io$/i.test(location.hostname)) return "";
+  const data = pvpBoard.data;
+  const reload = `<button type="button" class="ghost-btn pvp-board-refresh" data-pvp-board="refresh">${escapeHtml(dt("boardRefresh"))}</button>`;
+  if (!data || data.error) {
+    return `<div class="pvp-board"><div class="pvp-card"><b>${escapeHtml(dt("lbTitle"))}</b><p class="pvp-note">…</p></div><div class="pvp-card"><b>${escapeHtml(dt("histTitle"))}</b><p class="pvp-note">…</p></div><div class="pvp-card"><b>${escapeHtml(dt("metaTitle"))}</b><p class="pvp-note">…</p></div></div>`;
+  }
+  const lb = (data.lb && data.lb.players) || [];
+  const lbRows = lb.length
+    ? lb.map((row, i) => `<li class="lb-row"><span class="lb-rank">${i + 1}</span><span class="lb-name">${escapeHtml(row.name)}</span><span class="lb-record">${row.wins}-${row.losses}</span><span class="lb-rate">${row.rate}%</span></li>`).join("")
+    : `<li class="pvp-note">${escapeHtml(dt("lbEmpty"))}</li>`;
+  const hist = (data.hist && data.hist.matches) || [];
+  const histRows = hist.length
+    ? hist.map((m) => {
+        const winSide = m.winner === 1 ? m.p1 : m.winner === 2 ? m.p2 : null;
+        const when = (m.at || "").replace("T", " ").slice(5, 16);
+        return `<li class="hist-row"><span class="hist-when">${escapeHtml(when)}</span><span class="hist-line">${escapeHtml(m.p1.name)} · ${escapeHtml(m.p1.deck)} vs ${escapeHtml(m.p2.name)} · ${escapeHtml(m.p2.deck)}</span><span class="hist-win">${winSide ? escapeHtml(winSide.name) + " " + escapeHtml(dt("histWin")) : "-"}</span></li>`;
+      }).join("")
+    : `<li class="pvp-note">${escapeHtml(dt("histEmpty"))}</li>`;
+  const meta = (data.meta && data.meta.decks) || [];
+  const metaRows = meta.length
+    ? meta.map((d) => `<li class="meta-row"><span class="meta-name">${escapeHtml(d.name)}</span><span class="meta-bar"><i style="width:${Math.max(2, Math.min(100, d.pct))}%"></i></span><span class="meta-pct">${d.pct}%</span></li>`).join("")
+    : `<li class="pvp-note">${escapeHtml(dt("metaEmpty"))}</li>`;
+  return `<div class="pvp-board">
+    <div class="pvp-card">
+      <div class="pvp-card-head"><b>${escapeHtml(dt("lbTitle"))}</b><span class="pvp-note">${escapeHtml(dt("lbSub", { days: (data.lb && data.lb.days) || 30 }))}</span></div>
+      <ul class="lb-list">${lbRows}</ul>
+    </div>
+    <div class="pvp-card">
+      <div class="pvp-card-head"><b>${escapeHtml(dt("histTitle"))}</b></div>
+      <ul class="hist-list">${histRows}</ul>
+    </div>
+    <div class="pvp-card">
+      <div class="pvp-card-head"><b>${escapeHtml(dt("metaTitle"))}</b><span class="pvp-note">${escapeHtml(dt("metaSub", { days: (data.meta && data.meta.days) || 90, total: (data.meta && data.meta.total) || 0 }))}</span></div>
+      <ul class="meta-list">${metaRows}</ul>
+    </div>
+  </div>${reload}`;
+}
+
 function pvpMenuMarkup() {
   const head = `<div class="pvp-head"><b>好友對戰</b><span class="pvp-beta">Beta</span></div>`;
   const remote = !/\.github\.io$/i.test(location.hostname);
@@ -10104,6 +10176,7 @@ function renderDuel() {
   const root = $("duel-view");
   if (!root) return;
   if (!duel) {
+    if (!/\.github\.io$/i.test(location.hostname)) setTimeout(() => loadPvpBoard(false), 0);
     root.innerHTML = `<div class="duel-mat is-menu"><div class="duel-menu">
       ${langChips()}
       <h2>${dt("title")}</h2>
@@ -10115,6 +10188,7 @@ function renderDuel() {
       ${presetMarkup("player")}
       ${playChoices()}
       ${pvpMenuMarkup()}
+      ${pvpBoardMarkup()}
       ${presetMarkup("cpu")}
       ${timeChoices()}
       ${duelStatsMarkup()}
@@ -10306,7 +10380,8 @@ function onDuelClick(event) {
     renderDuel();
     return;
   }
-  if (button.dataset.pvpCreate != null) { pvpCreate(); return; }
+  if (button.dataset.pvpBoard != null) { pvpBoard.at = 0; loadPvpBoard(true); return; }
+    if (button.dataset.pvpCreate != null) { pvpCreate(); return; }
   if (button.dataset.pvpJoin != null) { pvpJoin(); return; }
   if (button.dataset.pvpCancel != null) { pvpCancel(); return; }
   if (button.dataset.pvpLogin != null) { requireLogin("pvp"); return; }

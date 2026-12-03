@@ -2159,3 +2159,25 @@ body.has-guide-callout .duel-guide {
 .bot-replay-actions .ghost-btn { min-height: 34px; padding: 0.3rem 0.6rem; font-size: 0.78rem; }
 
 .catalog-more { display: flex; justify-content: center; padding: 18px 0 8px; }
+/* PvP board: leaderboard / history / meta share */
+.pvp-board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;max-width:860px;margin:10px auto 4px}
+.pvp-card{background:rgba(15,22,40,.82);border:1px solid rgba(137,180,250,.28);border-radius:14px;padding:10px 12px;text-align:left;min-width:0}
+.pvp-card-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:6px}
+.pvp-card-head b{color:#dbe4ff;font-size:.95rem;white-space:nowrap}
+.pvp-card .pvp-note{margin:0;font-size:.72rem;color:#a6adc8}
+.lb-list,.hist-list,.meta-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.lb-row{display:grid;grid-template-columns:18px 1fr auto auto;gap:6px;font-size:.8rem;color:#e6e9f5}
+.lb-rank{color:#89b4fa;font-weight:700}
+.lb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-record,.lb-rate{color:#a6adc8;font-variant-numeric:tabular-nums}
+.hist-row{display:grid;gap:1px;font-size:.75rem;color:#dfe3f0;border-bottom:1px dashed rgba(137,180,250,.15);padding-bottom:4px}
+.hist-when{color:#7f88a8;font-size:.68rem}
+.hist-line{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist-win{color:#a6e3a1}
+.meta-row{display:grid;grid-template-columns:1fr 64px 42px;gap:8px;align-items:center;font-size:.78rem;color:#e6e9f5}
+.meta-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta-bar{height:6px;border-radius:3px;background:rgba(137,180,250,.18);overflow:hidden}
+.meta-bar i{display:block;height:100%;background:linear-gradient(90deg,#89b4fa,#b4befe)}
+.meta-pct{text-align:right;color:#a6adc8;font-variant-numeric:tabular-nums}
+.pvp-board-refresh{margin:6px auto 0;display:block}
+@media (max-width:820px){.pvp-board{grid-template-columns:1fr;max-width:520px}}
