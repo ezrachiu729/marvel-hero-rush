@@ -6340,7 +6340,6 @@ function runDetachLv(job, step) {
     const placed = freshUnit(item.id, false);
     dest.base.push(placed);
     noteBase(item.owner, placed);
-    queueCardFx(item.owner, placed.uid, "enter", { from: "attach" });
   }
   markOnce(job);
   duelLog(dt("fxPlace", { card: fxNo(job), target: idNo(item.id), zone: dt("zoneBase") }));
@@ -6397,7 +6396,6 @@ function runPlayAttach(job, step) {
     const placed = freshUnit(item.id, false);
     duel.players[job.owner][slots[0].key] = placed;
     job.context.shownUid = placed.uid;
-    queueCardFx(job.owner, placed.uid, "enter", { from: "attach" });
     markOnce(job);
     duelLog(dt("fxPlace", { card: fxNo(job), target: idNo(item.id) }));
     return "ok";
@@ -6588,7 +6586,6 @@ function resolveFxPick(job, step, choice) {
       const placed = freshUnit(item.id, false);
       duel.players[job.owner][slots[0].key] = placed;
       job.context.shownUid = placed.uid;
-      queueCardFx(job.owner, placed.uid, "enter", { from: "attach" });
     }
     return "ok";
   }
