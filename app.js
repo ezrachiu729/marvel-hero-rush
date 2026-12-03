@@ -10205,6 +10205,7 @@ function renderDuel() {
       ${presetMarkup("player")}
       ${playChoices()}
       ${pvpMenuMarkup()}
+      <p class="pvp-beta"><a class="ghost-btn" href="ai-lab.html" style="display:inline-block;text-decoration:none">AI 研究 · 決策指針</a></p>
       ${pvpBoardMarkup()}
       ${presetMarkup("cpu")}
       ${timeChoices()}
