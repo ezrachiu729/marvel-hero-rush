@@ -1027,6 +1027,7 @@ button.banner:hover, button.banner.is-open { box-shadow: 0 0 0 2px #fbbf24, inse
 .field.is-near .duel-base { margin-top: 0.15rem; }
 .field.is-far .field-slot, .field.is-far .hand-fan .duel-back, .field.is-far .banner { width: 2.5rem; }
 .field-slot {
+  position: relative;
   border-radius: 0.35rem;
   background: rgba(20, 8, 10, 0.42);
   box-shadow: inset 0 0 0 1px rgba(254, 202, 202, 0.4);
@@ -2167,6 +2168,7 @@ body.has-guide-callout .duel-guide {
 .pvp-card .pvp-note{margin:0;font-size:.72rem;color:#a6adc8}
 .lb-list,.hist-list,.meta-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
 .lb-row{display:grid;grid-template-columns:18px 1fr auto auto;gap:6px;font-size:.8rem;color:#e6e9f5}
+.lb-row.is-me{background:rgba(137,180,250,.18);border-radius:.3rem;padding:0 .2rem}
 .lb-rank{color:#89b4fa;font-weight:700}
 .lb-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lb-record,.lb-rate{color:#a6adc8;font-variant-numeric:tabular-nums}
@@ -2174,10 +2176,46 @@ body.has-guide-callout .duel-guide {
 .hist-when{color:#7f88a8;font-size:.68rem}
 .hist-line{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hist-win{color:#a6e3a1}
-.meta-row{display:grid;grid-template-columns:1fr 64px 42px;gap:8px;align-items:center;font-size:.78rem;color:#e6e9f5}
+.meta-row{display:block;font-size:.78rem;color:#e6e9f5}
+.meta-row-btn{all:unset;display:grid;grid-template-columns:1fr 64px 42px;gap:8px;align-items:center;width:100%;cursor:pointer;border-radius:.25rem}
+.meta-row-btn:hover{background:rgba(137,180,250,.08)}
+.meta-row.is-open .meta-row-btn{color:#dbe4ff}
+.meta-detail{display:block;font-size:.66rem;color:#a6adc8;padding:.1rem 0 .15rem}
+.pvp-board-days{display:inline-flex;gap:.25rem}
+.pvp-board-days .chip{font-size:.62rem;padding:.08rem .4rem;color:#dbe4ff;border:1px solid rgba(219,228,255,.35);background:transparent;border-radius:.6rem}
+.pvp-board-days .chip.is-on{opacity:1;background:rgba(137,180,250,.25);color:#fff}
 .meta-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .meta-bar{height:6px;border-radius:3px;background:rgba(137,180,250,.18);overflow:hidden}
 .meta-bar i{display:block;height:100%;background:linear-gradient(90deg,#89b4fa,#b4befe)}
 .meta-pct{text-align:right;color:#a6adc8;font-variant-numeric:tabular-nums}
 .pvp-board-refresh{margin:6px auto 0;display:block}
 @media (max-width:820px){.pvp-board{grid-template-columns:1fr;max-width:520px}}
+
+
+/* attached cards: mini thumbs on the unit */
+.unit-attach {
+  position: absolute;
+  right: 0.1rem;
+  bottom: 0.1rem;
+  display: flex;
+  gap: 1px;
+  z-index: 3;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+}
+.unit-attach img {
+  width: 0.95rem;
+  height: 1.32rem;
+  object-fit: cover;
+  border-radius: 0.12rem;
+  border: 1px solid rgba(253, 230, 138, 0.85);
+  background: #11111b;
+  cursor: zoom-in;
+}
+.unit-attach b {
+  align-self: flex-end;
+  font-size: 0.5rem;
+  color: #fde68a;
+  background: rgba(0, 0, 0, 0.75);
+  border-radius: 0.15rem;
+  padding: 0 0.1rem;
+}

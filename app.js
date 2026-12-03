@@ -1878,6 +1878,9 @@ const DUEL_TEXT = {
   lbSub: { zh: "近 {days} 天 · 已完成對戰", tw: "近 {days} 天 · 已完成對戰", en: "Last {days} days · finished" },
   lbRate: { zh: "勝率", tw: "勝率", en: "Win rate" },
   lbEmpty: { zh: "還沒有已完成的對戰，打完一局就會出現。", tw: "還沒有已完成的對戰，打完一局就會出現。", en: "No finished matches yet." },
+  lbDays7: { zh: "7 天", tw: "7 天", en: "7d" },
+  lbDays30: { zh: "30 天", tw: "30 天", en: "30d" },
+  metaRecord: { zh: "{w} 勝 {l} 負 · 勝率 {rate}", tw: "{w} 勝 {l} 負 · 勝率 {rate}", en: "{w}W {l}L · {rate}" },
   histTitle: { zh: "最近對戰", tw: "最近對戰", en: "Recent matches" },
   histEmpty: { zh: "還沒有對戰記錄。", tw: "還沒有對戰記錄。", en: "No match history yet." },
   histWin: { zh: "勝", tw: "勝", en: "W" },
@@ -3702,9 +3705,10 @@ function actiClauses(card) {
   const text = raw.replace(/COUNTER\s*[·•.]?\s*ACTI【/gi, "COUNTERX【");
   const seen = new Set();
   const clauses = [];
-  text.split(/(?=ACTI【)/).forEach((part) => {
-    if (!/^ACTI【/i.test(part)) return;
-    const clause = part.split(/\s+(?=(?:TRIG|AUTO|COUNTER|ACTI|COUNTERX)【)/)[0].replace(/\s+/g, " ").trim();
+  text.split(/(?=(?:ACTI|COUNTERX)【)/).forEach((part) => {
+    let clause = part.split(/\s+(?=(?:TRIG|AUTO|COUNTER|ACTI|COUNTERX)【)/)[0].replace(/\s+/g, " ").trim();
+    if (/^COUNTERX【/i.test(clause)) clause = "ACTI" + clause.slice("COUNTERX".length);
+    if (!/^ACTI【/i.test(clause)) return;
     if (!clause || seen.has(clause)) return;
     seen.add(clause);
     clauses.push(clause);
@@ -8730,7 +8734,15 @@ function duelThumb(id, faceDown, mine, unit) {
     unit?.attached?.length ? `附${unit.attached.length}` : "",
   ].filter(Boolean).join("");
   const flagMark = flags ? `<i class="unit-flags">${flags}</i>` : "";
-  return `${art}<b class="unit-power${tone ? ` ${tone}` : ""}">${faceDown ? "蓋 " : ""}${power}${levelMark}</b>${flagMark}`;
+  const attached = unit && !faceDown && unit.attached?.length
+    ? `<span class="unit-attach">${unit.attached.slice(0, 3).map((item) => {
+        const aid = item && (item.id || item.cardId);
+        const acard = aid ? cardById.get(aid) : null;
+        const asrc = acard ? artThumb(acard) : "";
+        return asrc ? `<img src="${escapeHtml(asrc)}" alt="" title="${escapeHtml(acard?.name || aid)}" data-attach-preview="${escapeHtml(aid)}">` : "";
+      }).join("")}${unit.attached.length > 3 ? `<b>+${unit.attached.length - 3}</b>` : ""}</span>`
+    : "";
+  return `${art}<b class="unit-power${tone ? ` ${tone}` : ""}">${faceDown ? "蓋 " : ""}${power}${levelMark}</b>${flagMark}${attached}`;
 }
 
 function actingIndex() {
@@ -9925,7 +9937,7 @@ function pvpMyTurn() {
   return !!duel && duel.mode === "pvp" && duel.turn === 0;
 }
 
-const pvpBoard = { data: null, at: 0, loading: false };
+const pvpBoard = { data: null, at: 0, loading: false, days: 30, metaDeck: null };
 
 async function loadPvpBoard(force) {
   if (pvpBoard.loading) return;
@@ -9933,7 +9945,7 @@ async function loadPvpBoard(force) {
   pvpBoard.loading = true;
   try {
     const [lb, hist, meta] = await Promise.all([
-      apiFetch("/api/pvp/leaderboard?days=30&limit=8", {}).then((r) => r.json()),
+      apiFetch(`/api/pvp/leaderboard?days=${pvpBoard.days}&limit=8`, {}).then((r) => r.json()),
       apiFetch("/api/pvp/history?limit=6", {}).then((r) => r.json()),
       apiFetch("/api/pvp/meta?days=90", {}).then((r) => r.json()),
     ]);
@@ -9955,8 +9967,12 @@ function pvpBoardMarkup() {
     return `<div class="pvp-board"><div class="pvp-card"><b>${escapeHtml(dt("lbTitle"))}</b><p class="pvp-note">…</p></div><div class="pvp-card"><b>${escapeHtml(dt("histTitle"))}</b><p class="pvp-note">…</p></div><div class="pvp-card"><b>${escapeHtml(dt("metaTitle"))}</b><p class="pvp-note">…</p></div></div>`;
   }
   const lb = (data.lb && data.lb.players) || [];
+  const lbMe = (data.lb && data.lb.me) || null;
   const lbRows = lb.length
-    ? lb.map((row, i) => `<li class="lb-row"><span class="lb-rank">${i + 1}</span><span class="lb-name">${escapeHtml(row.name)}</span><span class="lb-record">${row.wins}-${row.losses}</span><span class="lb-rate">${row.rate}%</span></li>`).join("")
+    ? lb.map((row, i) => `<li class="lb-row${lbMe && row.name === lbMe.name ? " is-me" : ""}"><span class="lb-rank">${i + 1}</span><span class="lb-name">${escapeHtml(row.name)}</span><span class="lb-record">${row.wins}-${row.losses}</span><span class="lb-rate">${row.rate}%</span></li>`).join("")
+      + (lbMe && lbMe.rank && lbMe.rank > lb.length
+        ? `<li class="lb-row is-me"><span class="lb-rank">${lbMe.rank}</span><span class="lb-name">${escapeHtml(lbMe.name)}</span><span class="lb-record">${lbMe.wins}-${lbMe.losses}</span><span class="lb-rate">${lbMe.rate}%</span></li>`
+        : "")
     : `<li class="pvp-note">${escapeHtml(dt("lbEmpty"))}</li>`;
   const hist = (data.hist && data.hist.matches) || [];
   const histRows = hist.length
@@ -9968,11 +9984,17 @@ function pvpBoardMarkup() {
     : `<li class="pvp-note">${escapeHtml(dt("histEmpty"))}</li>`;
   const meta = (data.meta && data.meta.decks) || [];
   const metaRows = meta.length
-    ? meta.map((d) => `<li class="meta-row"><span class="meta-name">${escapeHtml(d.name)}</span><span class="meta-bar"><i style="width:${Math.max(2, Math.min(100, d.pct))}%"></i></span><span class="meta-pct">${d.pct}%</span></li>`).join("")
+    ? meta.map((d) => {
+        const open = pvpBoard.metaDeck === d.name;
+        const detail = open
+          ? `<em class="meta-detail">${escapeHtml(dt("metaRecord", { w: d.wins || 0, l: d.losses || 0, rate: d.rate == null ? "-" : d.rate + "%" }))}</em>`
+          : "";
+        return `<li class="meta-row${open ? " is-open" : ""}"><button type="button" class="meta-row-btn" data-meta-deck="${escapeHtml(d.name)}"><span class="meta-name">${escapeHtml(d.name)}</span><span class="meta-bar"><i style="width:${Math.max(2, Math.min(100, d.pct))}%"></i></span><span class="meta-pct">${d.pct}%</span></button>${detail}</li>`;
+      }).join("")
     : `<li class="pvp-note">${escapeHtml(dt("metaEmpty"))}</li>`;
   return `<div class="pvp-board">
     <div class="pvp-card">
-      <div class="pvp-card-head"><b>${escapeHtml(dt("lbTitle"))}</b><span class="pvp-note">${escapeHtml(dt("lbSub", { days: (data.lb && data.lb.days) || 30 }))}</span></div>
+      <div class="pvp-card-head"><b>${escapeHtml(dt("lbTitle"))}</b><span class="pvp-board-days"><button type="button" class="chip${pvpBoard.days === 7 ? " is-on" : ""}" data-pvp-days="7">${escapeHtml(dt("lbDays7"))}</button><button type="button" class="chip${pvpBoard.days === 30 ? " is-on" : ""}" data-pvp-days="30">${escapeHtml(dt("lbDays30"))}</button></span></div>
       <ul class="lb-list">${lbRows}</ul>
     </div>
     <div class="pvp-card">
@@ -10012,7 +10034,7 @@ function pvpMenuMarkup() {
       <input id="pvp-code" class="pvp-input" maxlength="6" autocomplete="off" placeholder="房號" />
       <button type="button" class="ghost-btn" data-pvp-join="1">加入</button>
     </div>
-    <p class="pvp-note">Beta：房主開局，雙方共用同一局，行動即時同步；排名與隱藏手牌之後再開。</p></div>`;
+    <p class="pvp-note">Beta：房主開局、雙方共用同一局；隱藏手牌與防作弊為下一版。</p></div>`;
 }
 
 async function pvpApi(path, options) {
@@ -11118,6 +11140,12 @@ function bindEvents() {
   $("buy-confirm").addEventListener("click", confirmBuy);
 
   document.addEventListener("click", (e) => {
+    const daysBtn = e.target.closest("[data-pvp-days]");
+    if (daysBtn) { pvpBoard.days = Number(daysBtn.dataset.pvpDays) === 7 ? 7 : 30; pvpBoard.data = null; loadPvpBoard(true); return; }
+    const metaBtn = e.target.closest("[data-meta-deck]");
+    if (metaBtn) { pvpBoard.metaDeck = pvpBoard.metaDeck === metaBtn.dataset.metaDeck ? null : metaBtn.dataset.metaDeck; renderDuel(); return; }
+    const attachThumb = e.target.closest("[data-attach-preview]");
+    if (attachThumb) { e.stopPropagation(); openPreview(attachThumb.dataset.attachPreview); return; }
     const toggle = e.target.closest(".multi-filter-btn");
     if (toggle) {
       const menu = toggle.parentElement.querySelector(".multi-filter-menu");
