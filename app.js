@@ -7517,11 +7517,11 @@ function duelLog(text) {
   duel.log = duel.log.slice(0, 24);
 }
 
-function startDuel(source, mode, guide, packs) {
+function startDuel(source, mode, guide, packs, seedOverride) {
   const guided = !!guide;
   const versusBot = mode === "bot" || guided;
   sandboxPast = [];
-  const seed = randomSeedHex();
+  const seed = seedOverride || randomSeedHex();
   duel = {
     uid: 0, serial: 1,
     players: [],
@@ -8409,6 +8409,7 @@ function toHandoff() {
   duel.handoffNext = "turn";
   duel.pending = null;
   duelLog(dt("turnEnd", { name: playerName(duel.turn), next: playerName(1 - duel.turn) }));
+  if (duel.net) acceptHandoff();
 }
 
 function acceptHandoff() {
@@ -9896,6 +9897,209 @@ function endSummaryMarkup() {
   </div>`;
 }
 
+
+// ------------------------------------------------------------------ PvP (beta)
+let pvpRoom = null;
+let pvpPollTimer = null;
+let pvpPushTimer = null;
+let pvpObserver = null;
+let pvpApplying = false;
+let pvpDirty = false;
+
+function pvpActive() {
+  return !!pvpRoom;
+}
+
+function pvpMyTurn() {
+  return !!duel && duel.mode === "pvp" && duel.turn === 0;
+}
+
+function pvpMenuMarkup() {
+  const head = `<div class="pvp-head"><b>好友對戰</b><span class="pvp-beta">Beta</span></div>`;
+  const remote = !/\.github\.io$/i.test(location.hostname);
+  if (!remote) {
+    return `<div class="pvp-box">${head}<p class="pvp-note">好友對戰需要連線伺服器版本（目前是靜態網站，暫不提供）。</p></div>`;
+  }
+  if (pvpRoom) {
+    const status = pvpRoom.started ? "對戰進行中" : "等待對手加入…";
+    const hint = pvpRoom.started
+      ? "房號：" + escapeHtml(pvpRoom.code)
+      : "把房號 " + escapeHtml(pvpRoom.code) + " 傳給朋友，對方在「加入房間」輸入即可。";
+    return `<div class="pvp-box">${head}<div class="pvp-code">${escapeHtml(pvpRoom.code)}</div>
+      <p class="pvp-note">${status}。${hint}</p>
+      <button type="button" class="ghost-btn" data-pvp-cancel="1">離開房間</button></div>`;
+  }
+  if (!currentUser) {
+    return `<div class="pvp-box">${head}<p class="pvp-note">好友對戰需要登入（同步存檔用）。</p>
+      <button type="button" class="ghost-btn" data-pvp-login="1">登入</button></div>`;
+  }
+  return `<div class="pvp-box">${head}
+    <p class="pvp-note">建立房間後把 6 位房號傳給朋友。</p>
+    <div class="pvp-row">
+      <button type="button" class="primary-btn" data-pvp-create="1">建立房間</button>
+      <input id="pvp-code" class="pvp-input" maxlength="6" autocomplete="off" placeholder="房號" />
+      <button type="button" class="ghost-btn" data-pvp-join="1">加入</button>
+    </div>
+    <p class="pvp-note">Beta：房主開局，雙方共用同一局，行動即時同步；排名與隱藏手牌之後再開。</p></div>`;
+}
+
+async function pvpApi(path, options) {
+  const res = await apiFetch(path, options);
+  let data = null;
+  try { data = await res.json(); } catch (error) { data = null; }
+  return { ok: res.ok, status: res.status, data };
+}
+
+async function pvpCreate() {
+  if (!currentUser) return requireLogin("pvp");
+  const ids = characterIdsFrom(deck);
+  if (ids.length < 8) { flashNote("先用「目前組牌」組一副至少 8 張角色的牌組"); return; }
+  try {
+    const r = await pvpApi("/api/pvp/match", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deck: { name: "我的牌組", ids, rush: rushIdsFrom(rush) } }),
+    });
+    if (!r.ok || !r.data) { flashNote("建立房間失敗，請稍後再試"); return; }
+    pvpRoom = { code: r.data.code, seat: r.data.seat, lastSeq: r.data.seq || 0, started: false };
+    renderDuel();
+    pvpPoll();
+  } catch (error) { flashNote("建立房間失敗（連線）"); }
+}
+
+async function pvpJoin() {
+  if (!currentUser) return requireLogin("pvp");
+  const input = document.getElementById("pvp-code");
+  const code = (input?.value || "").trim().toUpperCase();
+  if (code.length < 4) { flashNote("請輸入房號"); return; }
+  const ids = characterIdsFrom(deck);
+  if (ids.length < 8) { flashNote("先用「目前組牌」組一副牌組再加入"); return; }
+  try {
+    const r = await pvpApi("/api/pvp/join", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, deck: { name: "我的牌組", ids, rush: rushIdsFrom(rush) } }),
+    });
+    if (!r.ok || !r.data) { flashNote(r.data?.error === "match not found" ? "找不到這個房間" : "加入失敗"); return; }
+    pvpRoom = { code: r.data.code, seat: r.data.seat, lastSeq: r.data.seq || 0, started: false };
+    renderDuel();
+    pvpPoll();
+  } catch (error) { flashNote("加入失敗（連線）"); }
+}
+
+function pvpCancel() {
+  clearTimeout(pvpPollTimer);
+  clearTimeout(pvpPushTimer);
+  if (pvpObserver) { pvpObserver.disconnect(); pvpObserver = null; }
+  pvpRoom = null;
+  pvpApplying = false;
+  if (duel && duel.mode === "pvp") { duel = null; screen = "duel"; }
+  renderDuel();
+}
+
+async function pvpPoll() {
+  if (!pvpRoom) return;
+  try {
+    const r = await pvpApi(`/api/pvp/match?code=${encodeURIComponent(pvpRoom.code)}&since=${pvpRoom.lastSeq}`);
+    if (r.ok && r.data) {
+      const p = r.data;
+      if (p.seat) pvpRoom.seat = p.seat;
+      if (!pvpRoom.started && p.status === "ready" && p.seed) pvpStart(p);
+      else if (pvpRoom.started && Array.isArray(p.actions) && p.actions.length) pvpAdopt(p.actions);
+      if (typeof p.seq === "number") pvpRoom.lastSeq = Math.max(pvpRoom.lastSeq, p.seq);
+      if (pvpDirty && duel && !duel.pending && !(duel.fx && duel.fx.length)) pvpPush();
+    }
+  } catch (error) { /* keep polling */ }
+  if (pvpRoom) pvpPollTimer = setTimeout(pvpPoll, 1200);
+}
+
+function pvpStart(payload) {
+  const seat = Number(payload.seat || pvpRoom.seat || 1);
+  const decks = payload.decks || {};
+  const mine = seat === 1 ? decks.p1 : decks.p2;
+  const theirs = seat === 1 ? decks.p2 : decks.p1;
+  if (!mine || !theirs || !Array.isArray(mine.ids) || !Array.isArray(theirs.ids)) {
+    flashNote("房間資料不完整，請重新建立");
+    pvpCancel();
+    return;
+  }
+  pvpRoom.seat = seat;
+  pvpRoom.started = true;
+  startDuel(null, "pvp", false, {
+    player: { ids: mine.ids.length ? mine.ids : [], rush: mine.rush || [], name: mine.name || "房主", used: "pvp" },
+    cpu: { ids: theirs.ids.length ? theirs.ids : [], rush: theirs.rush || [], name: theirs.name || "對手", used: "pvp" },
+  }, payload.seed);
+  duel.phase = "action";
+  duel.turn = seat === 1 ? 0 : 1;
+  duel.opening = true;
+  duel.guideOff = true;
+  duel.net = true;
+  if (seat === 1) beginTurn();
+  renderDuel();
+  pvpObserve();
+  if (seat === 1) { pvpDirty = true; pvpPush(); }
+}
+
+function pvpMirror(snap) {
+  const d = JSON.parse(JSON.stringify(snap));
+  d.players = [d.players[1], d.players[0]];
+  d.turn = 1 - (d.turn || 0);
+  if (d.winner === 0 || d.winner === 1) d.winner = 1 - d.winner;
+  if (d.order && typeof d.order.seat === "number") d.order.seat = 1 - d.order.seat;
+  d.fx = [];
+  d.pending = null;
+  d.botTimer = null;
+  d.botPanel = null;
+  d.botReplay = null;
+  d.duelTimer = null;
+  d.packs = null;
+  d.mode = "pvp";
+  return d;
+}
+
+function pvpAdopt(actions) {
+  let changed = false;
+  actions.forEach((item) => {
+    if (!item || item.seat === pvpRoom.seat) return;
+    const action = item.action || {};
+    if (action.type === "state" && action.snap) {
+      duel = pvpMirror(action.snap);
+      changed = true;
+    }
+  });
+  if (changed) {
+    pvpApplying = true;
+    renderDuel();
+    pvpApplying = false;
+  }
+}
+
+function pvpPush() {
+  if (!pvpRoom || !pvpRoom.started || !duel || duel.mode !== "pvp" || pvpApplying) return;
+  if (!pvpDirty || duel.pending || (duel.fx && duel.fx.length)) return;
+  const snap = JSON.parse(JSON.stringify(duel));
+  snap.fx = [];
+  snap.pending = null;
+  const body = { code: pvpRoom.code, seq: pvpRoom.lastSeq + 1, action: { type: "state", snap } };
+  pvpApi("/api/pvp/action", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  }).then((r) => {
+    if (r.ok && r.data && typeof r.data.seq === "number") { pvpRoom.lastSeq = r.data.seq; pvpDirty = false; }
+    else if (r.status === 409 && r.data && typeof r.data.seq === "number") pvpRoom.lastSeq = r.data.seq;
+  }).catch(() => {});
+}
+
+function pvpObserve() {
+  if (pvpObserver) return;
+  const root = document.getElementById("duel-view");
+  if (!root) return;
+  pvpObserver = new MutationObserver(() => {
+    if (!pvpRoom || !pvpRoom.started || !duel || pvpApplying) return;
+    clearTimeout(pvpPushTimer);
+    pvpPushTimer = setTimeout(pvpPush, 500);
+  });
+  pvpObserver.observe(root, { childList: true, subtree: true });
+}
+
 function renderDuel() {
   const root = $("duel-view");
   if (!root) return;
@@ -9910,6 +10114,7 @@ function renderDuel() {
       </div>
       ${presetMarkup("player")}
       ${playChoices()}
+      ${pvpMenuMarkup()}
       ${presetMarkup("cpu")}
       ${timeChoices()}
       ${duelStatsMarkup()}
@@ -10041,6 +10246,12 @@ function onDuelClick(event) {
   const button = event.target.closest("button");
   if (!button || !$("duel-view").contains(button)) return;
   if (button.dataset.lang) return;
+  if (pvpRoom && pvpRoom.started && duel && duel.mode === "pvp") pvpDirty = true;
+  if (pvpRoom && pvpRoom.started && duel && duel.mode === "pvp" && duel.turn !== 0) {
+    const allowed = button.dataset.duelLeave != null || button.dataset.duelLogToggle != null
+      || button.dataset.duelConcede != null || button.dataset.pvpCancel != null;
+    if (!allowed) return;
+  }
   if (button.dataset.duelGuideOff != null && duel) {
     duel.guideOff = true;
     renderDuel();
@@ -10095,6 +10306,10 @@ function onDuelClick(event) {
     renderDuel();
     return;
   }
+  if (button.dataset.pvpCreate != null) { pvpCreate(); return; }
+  if (button.dataset.pvpJoin != null) { pvpJoin(); return; }
+  if (button.dataset.pvpCancel != null) { pvpCancel(); return; }
+  if (button.dataset.pvpLogin != null) { requireLogin("pvp"); return; }
   rememberSandbox(event);
   if (button.dataset.duelUndo != null) {
     undoSandbox();

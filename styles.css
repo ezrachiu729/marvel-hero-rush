@@ -1214,6 +1214,32 @@ button.banner:hover, button.banner.is-open { box-shadow: 0 0 0 2px #fbbf24, inse
   body.is-dueling .duel-menu { width: 100%; padding: 0.55rem; }
   body.is-dueling .duel-mat.is-menu .duel-menu h2 { font-size: 1.35rem; letter-spacing: 0.06em; }
 }
+
+.pvp-box {
+  margin-top: 0.55rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.9rem;
+  border: 1px dashed rgba(137, 180, 250, 0.45);
+  background: rgba(137, 180, 250, 0.08);
+  width: min(34rem, 96%);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.pvp-head { display: flex; align-items: center; gap: 0.45rem; color: #dbe4ff; font-weight: 800; }
+.pvp-beta {
+  font-size: 0.62rem; padding: 0.04rem 0.36rem; border-radius: 999px;
+  background: rgba(249, 226, 175, 0.2); color: #f9e2af; border: 1px solid rgba(249, 226, 175, 0.45);
+}
+.pvp-note { margin: 0; font-size: 0.76rem; color: #c7d2fe; opacity: 0.92; }
+.pvp-row { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.pvp-input {
+  flex: 1 1 6rem; min-width: 5rem; padding: 0.45rem 0.6rem; border-radius: 0.6rem;
+  border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(8, 6, 16, 0.6);
+  color: #e2e8f0; font: inherit; letter-spacing: 0.18em; text-align: center;
+}
+.pvp-code { font: 800 1.5rem/1.2 ui-monospace, monospace; letter-spacing: 0.35em; color: #fde68a; text-align: center; padding: 0.2rem 0; }
 .duel-stats {
   width: min(36rem, 94%);
   text-align: left;
