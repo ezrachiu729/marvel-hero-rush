@@ -1,4 +1,4 @@
-﻿const CACHE = "mhr-v10";
+﻿const CACHE = "mhr-v11";
 const PRECACHE = ["index.html", "tailwind.css", "styles.css", "manifest.json", "icons/icon-192.png", "icons/icon-512.png", "og-cover.jpg"];
 
 self.addEventListener("install", (event) => {

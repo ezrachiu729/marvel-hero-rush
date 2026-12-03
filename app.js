@@ -37,7 +37,7 @@ let useFileState = false;
 let stateReady = false;
 const traitZh = new Map();
 
-const BOT_PACE_MS = 800; // 統一節奏：bot 每個行動與效果決策都用中速
+const BOT_PACE_MS = 480; // 統一節奏：bot 每個行動與效果決策都用中速
 const TYPE_ZH = { TRIG: "触发", AUTO: "常驻", ACTI: "起动", COUNTER: "应对", UNIQUE: "唯一" };
 const ZONE_ZH = { FIELD: "场上", HAND: "手牌", BATTLE: "战区", RETREAT: "撤退", BASE: "基地", WING: "侧翼" };
 const UI = {
@@ -7822,7 +7822,7 @@ function startBotReplay(items) {
   const keep = items.filter((line) => /發動|效果|抽|捨棄|攻擊|撤退|召喚|蓋放|破綻|勝|敗/.test(line)).slice(0, 12);
   if (!duel || !keep.length) return;
   stopBotReplay(true);
-  duel.botReplay = { items: keep, at: 0, speed: 1200, paused: false, timer: null };
+  duel.botReplay = { items: keep, at: 0, speed: 700, paused: false, timer: null };
   showBotReplayStep();
 }
 
