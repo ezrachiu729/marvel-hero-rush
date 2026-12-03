@@ -4584,7 +4584,7 @@ function attachSelfTo(job, host) {
   } else if (player[found.key]?.uid === found.unit.uid) player[found.key] = null;
   host.attached = host.attached || [];
   const seen = host.attached.length;
-  queueWatch("would-attach", host.id, owner, { attachSeen: seen });
+  queueWatch("would-attach", host.id, owner, { attachSeen: seen, attachId: id });
   host.attached.push({ id, owner });
   queueWatch("attached", host.id, owner);
   queueWatch("attach", id, owner);
@@ -6349,10 +6349,13 @@ function runDetachLv(job, step) {
 
 function runDetachBattle(job) {
   const unit = findByUid(job.uid)?.unit;
-  const attached = (unit?.attached || []).map((item, index) => ({ id: item.id, index, owner: item.owner }));
+  const incoming = job.context?.attachId;
+  const attached = (unit?.attached || [])
+    .map((item, index) => ({ id: item.id, index, owner: item.owner }))
+    .filter((item) => !incoming || item.id !== incoming);
   if (!attached.length) {
     duelLog(dt("fxNone"));
-    return "fail";
+    return "ok";
   }
   const place = (item) => {
     unit.attached.splice(item.index, 1);
@@ -7089,7 +7092,7 @@ function queueWatch(when, focusId, actor, cause) {
       }
       const fresh = duel.wingFresh;
       duel.wingFresh = null;
-      pushFx({ script, owner: place.owner, uid: place.uid, handIndex: place.handIndex, context: { enteredLv: cardLevel(cardById.get(focusId)), focusId, focusOwner: actor, raised: cause.raised || 0, attachSeen: cause.attachSeen, savedPower: fresh?.power || 0, savedUid: fresh?.uid || "" }, step: 0, nonce });
+      pushFx({ script, owner: place.owner, uid: place.uid, handIndex: place.handIndex, context: { enteredLv: cardLevel(cardById.get(focusId)), focusId, focusOwner: actor, raised: cause.raised || 0, attachSeen: cause.attachSeen, attachId: cause.attachId, savedPower: fresh?.power || 0, savedUid: fresh?.uid || "" }, step: 0, nonce });
     });
   };
   eachCarrier((place) => {
