@@ -8603,7 +8603,7 @@ function onHand(index) {
   if (duel.phase === "discard") {
     const discarded = player.hand.splice(index, 1)[0];
     player.retreat.push(discarded);
-    queueWatch("retreat-discard", discarded, owner);
+    queueWatch("self-retreat", discarded, owner);
     duelLog(dt("discarded"));
     if (player.hand.length <= 9) toHandoff();
     return;
