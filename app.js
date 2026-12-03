@@ -9142,7 +9142,7 @@ function botDifficulty() {
   const book = duelBook();
   const wins = book.bot.w || 0;
   const games = wins + (book.bot.l || 0);
-  if (games < 3) return "easy";
+  if (games < 5) return "easy";
   const rate = wins / games;
   if (rate < 0.4) return "easy";
   if (rate < 0.7) return "normal";
