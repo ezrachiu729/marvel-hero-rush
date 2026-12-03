@@ -151,6 +151,7 @@ const UI = {
   "preview.own": { zh: "记录已拥有", tw: "記錄已擁有", en: "Mark owned" },
   "preview.build": { zh: "用这张卡组牌", tw: "用呢張卡組牌", en: "Use this card in a deck" },
   "preview.noEffect": { zh: "（无效果文字）", tw: "（無效果文字）", en: "(No effect text)" },
+  "catalog.more": { zh: "載入更多（剩 {n} 張）", tw: "載入更多（剩 {n} 張）", en: "Load more ({n} left)" },
   "preview.power": { zh: "力量", tw: "力量", en: "Power" },
   noImage: { zh: "无图", tw: "無圖", en: "No art" },
   "buy.title": { zh: "购买", tw: "購買", en: "Buy" },
@@ -646,6 +647,9 @@ function addOwnedShown() {
   updatePreviewAdd();
 }
 
+let catalogLimit = 60;
+let catalogSig = "";
+
 function renderCatalog() {
   document.querySelectorAll(".chip[data-own-view]").forEach((btn) => {
     btn.classList.toggle("is-on", btn.dataset.ownView === ownView);
@@ -677,7 +681,11 @@ function renderCatalog() {
   updateOwnAddAll(entries.length);
   const showNameFor = (card) => Boolean(filters.q) || isRushCard(card);
   const rarityCodes = ["C", "R", "SR", "GR", "UR", "MR", "SEC", "PR", "ER", "TR"];
-  $("card-list").innerHTML = entries.map(({ card, print, key, count }, index) => {
+  const sig = JSON.stringify({ q: filters.q || "", series: filters.series, attr: filters.attr, level: filters.level, etype: filters.etype, zone: filters.zone, trait: filters.trait, sort: $("sort-by").value, own: ownView, rush: rushOnly, lang: cardLang });
+  if (sig !== catalogSig) { catalogSig = sig; catalogLimit = 60; }
+  const totalEntries = entries.length;
+  const shown = entries.slice(0, catalogLimit);
+  $("card-list").innerHTML = shown.map(({ card, print, key, count }, index) => {
     const name = cardName(card);
     const showName = showNameFor(card);
     const nameLabel = isRushCard(card) ? rushNameLabel(card) : name;
@@ -705,7 +713,9 @@ function renderCatalog() {
       ${hoverAdd}
       ${foot}
     </article>`;
-  }).join("");
+  }).join("") + (totalEntries > shown.length
+    ? `<div class="catalog-more"><button type="button" class="ghost-btn" data-catalog-more="1">${escapeHtml(t("catalog.more", { n: totalEntries - shown.length }))}</button></div>`
+    : "");
 }
 
 function renderCards() {
@@ -10926,6 +10936,8 @@ function bindEvents() {
       return;
     }
 
+    const catalogMore = e.target.closest("[data-catalog-more]");
+    if (catalogMore) { catalogLimit += 120; renderCatalog(); return; }
     const preview = e.target.closest("[data-preview]");
     if (preview) {
       openPreview(preview.dataset.preview);

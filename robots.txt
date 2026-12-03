@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ezrachiu729.github.io/marvel-hero-rush/sitemap.xml

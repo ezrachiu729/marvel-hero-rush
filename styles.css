@@ -2124,3 +2124,5 @@ body.has-guide-callout .duel-guide {
 }
 .bot-replay-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .bot-replay-actions .ghost-btn { min-height: 34px; padding: 0.3rem 0.6rem; font-size: 0.78rem; }
+
+.catalog-more { display: flex; justify-content: center; padding: 18px 0 8px; }
