@@ -1862,10 +1862,11 @@ function savedMatchMinutes() {
 let matchMinutes = savedMatchMinutes();
 let sandboxPast = [];
 let playSide = "bot";
-let botLevel = "normal";
+let aiLevel = "normal";
 try {
   playSide = localStorage.getItem("mhr_play_side") === "pvp" ? "pvp" : "bot";
-  botLevel = localStorage.getItem("mhr_bot_level") === "hard" ? "hard" : "normal";
+  const savedLevel = localStorage.getItem("mhr_bot_level");
+  aiLevel = ["auto", "easy", "normal", "hard"].includes(savedLevel) ? savedLevel : "auto";
 } catch (error) { /* the menu starts on a normal bot game */ }
 const BATTLE_KEYS = ["van", "wing0", "wing1", "rear"];
 const BATTLE_NAME = { van: "先鋒", wing0: "側翼", wing1: "側翼", rear: "後衛" };
@@ -1902,6 +1903,13 @@ const DUEL_TEXT = {
   concedeAsk: { zh: "{name}弃权，对方获胜。确定？", tw: "{name}棄權，對方獲勝。確定？", en: "{name} forfeits and the other side wins. Continue?" },
   concedeLog: { zh: "{name} 弃权。", tw: "{name} 棄權。", en: "{name} forfeits." },
   timeOff: { zh: "不计时", tw: "不計時", en: "No clock" },
+  botLevel: { zh: "AI 难度", tw: "AI 難度", en: "AI level" },
+  botAuto: { zh: "自动", tw: "自動", en: "Auto" },
+  botEasy: { zh: "简单", tw: "簡單", en: "Easy" },
+  botNormal: { zh: "普通", tw: "普通", en: "Normal" },
+  botHard: { zh: "困难", tw: "困難", en: "Hard" },
+  botAutoNote: { zh: "依你的战绩自动选：{level}（机器人 {w} 胜 {l} 负）", tw: "依你的戰績自動選：{level}（機器人 {w} 勝 {l} 負）", en: "Auto by your record: {level} (bot {w}W {l}L)" },
+  botLevelNote: { zh: "已对战 {n} 局（胜率会影响自动难度）", tw: "已對戰 {n} 局（勝率會影響自動難度）", en: "{n} matches played (your rate drives Auto)" },
   time10: { zh: "10 分钟", tw: "10 分鐘", en: "10 min" },
   time20: { zh: "20 分钟", tw: "20 分鐘", en: "20 min" },
   time40: { zh: "40 分钟", tw: "40 分鐘", en: "40 min" },
@@ -4555,7 +4563,14 @@ function askOptions(job, options) {
     cardId: job.script.cardId,
     text: dt("fxPick", { card: cardLabel(card) }),
   };
-  if (duel.mode === "bot" && job.owner === 1) scheduleBotFxPick("effect", autoPickIndex(options));
+  if (duel.mode === "bot" && job.owner === 1) {
+    let pick = autoPickIndex(options);
+    if (duel.difficulty === "easy") {
+      const pass = options.findIndex((opt) => opt.pass);
+      if (pass >= 0 && rand() < 0.35) pick = pass;
+    }
+    scheduleBotFxPick("effect", pick);
+  }
   return "wait";
 }
 
@@ -7548,7 +7563,7 @@ function startDuel(source, mode, guide, packs, seedOverride) {
     handoffNext: "",
     mode: versusBot ? "bot" : "pvp",
     source: "menu",
-    difficulty: "normal",
+    difficulty: versusBot ? botDifficulty() : "normal",
     guide: guided,
     guideOff: false,
     packs: packs || null,
@@ -9116,6 +9131,35 @@ function botPolicyOf(player) {
   return botPolicyFlags[player?.index] || { call: false, discard: false, attack: false, acti: false, mcts: false };
 }
 
+const BOT_LEVELS = ["auto", "easy", "normal", "hard"];
+
+function aiLevelName(level) {
+  return dt(level === "easy" ? "botEasy" : level === "hard" ? "botHard" : level === "normal" ? "botNormal" : "botAuto");
+}
+
+function botDifficulty() {
+  if (aiLevel !== "auto") return aiLevel;
+  const book = duelBook();
+  const wins = book.bot.w || 0;
+  const games = wins + (book.bot.l || 0);
+  if (games < 3) return "easy";
+  const rate = wins / games;
+  if (rate < 0.4) return "easy";
+  if (rate < 0.7) return "normal";
+  return "hard";
+}
+
+function aiLevelMarkup() {
+  const chips = BOT_LEVELS.map((level) => `<button type="button" class="ghost-btn chip${aiLevel === level ? " is-on" : ""}" data-bot-level="${level}">${escapeHtml(aiLevelName(level))}</button>`).join("");
+  const book = duelBook();
+  const wins = book.bot.w || 0;
+  const games = wins + (book.bot.l || 0);
+  const note = aiLevel === "auto"
+    ? dt("botAutoNote", { level: aiLevelName(botDifficulty()), w: wins, l: book.bot.l || 0 })
+    : dt("botLevelNote", { n: games });
+  return `<div class="duel-levels"><span class="duel-levels-label">${escapeHtml(dt("botLevel"))}</span>${chips}</div><p class="duel-time-note">${escapeHtml(note)}</p>`;
+}
+
 function botMctsAttack(candidates) {
   const base = duelSnapshot(duel);
   const turn = duel.turn;
@@ -9152,6 +9196,7 @@ function botMctsAttack(candidates) {
 }
 
 function botTryActi() {
+  if (duel.difficulty === "easy") return false;
   if (duel.botActiSerial === duel.serial) return false;
   const player = me();
   for (let i = 0; i < player.hand.length; i++) {
@@ -9229,17 +9274,18 @@ function botLevelBank() {
 function botCallIndex() {
   if (botPolicyOf(me()).call) return botCallIndexV2();
   const hard = duel.difficulty === "hard";
+  const easy = duel.difficulty === "easy";
   let best = -1;
-  let bestScore = hard ? -1 : 99;
+  let bestScore = hard || easy ? -1 : 99;
   me().hand.forEach((id, index) => {
     if (!canCallToBattle(id)) return;
     const score = hard ? cardPower(cardById.get(id)) : handLevel(id);
-    if (hard ? score > bestScore : score < bestScore) {
+    if (hard || easy ? score > bestScore : score < bestScore) {
       bestScore = score;
       best = index;
     }
   });
-  if (best >= 0 || !hard) return best;
+  if (best >= 0 || !hard || easy) return best;
   const bank = botLevelBank();
   let payable = -1;
   let payableLevel = 99;
@@ -9320,6 +9366,10 @@ function botAttack() {
     skipAttack();
     return;
   }
+  if (duel.difficulty === "easy" && targets.length) {
+    resolveAttack(targets[Math.floor(rand() * targets.length)].key);
+    return;
+  }
   const pick = breach || beats[0];
   if (pick) resolveAttack(pick.key);
   else skipAttack();
@@ -9331,7 +9381,8 @@ function botAct() {
     const options = duel.pending.options || [];
     const play = options.findIndex((opt) => !opt.pass);
     const pass = options.findIndex((opt) => opt.pass);
-    pickFx(play >= 0 ? play : (pass >= 0 ? pass : 0));
+    const pick = duel.difficulty === "easy" && pass >= 0 && rand() < 0.35 ? pass : (play >= 0 ? play : Math.max(pass, 0));
+    pickFx(pick);
     return;
   }
   if (duel.phase === "mulligan") {
@@ -9502,7 +9553,7 @@ function timeChoices() {
 
 function playChoices() {
   const sides = ["bot", "pvp"].map((side) => `<button type="button" class="ghost-btn${playSide === side ? " is-on" : ""}" data-duel-side="${side}">${dt(side === "bot" ? "vsBot" : "vsHuman")}</button>`).join("");
-  return `<div class="duel-times">${sides}</div>`;
+  return `<div class="duel-times">${sides}</div>${aiLevelMarkup()}`;
 }
 
 function guideTipKey() {
@@ -10251,7 +10302,7 @@ function renderDuel() {
     </div>
     <aside class="duel-side${duelLogOpen ? " is-log-open" : ""}">
       ${langChips()}
-      <p class="duel-mode">${escapeHtml(duel.guide ? dt("guideMode") : duel.mode === "bot" ? dt(duel.difficulty === "hard" ? "vsBotHard" : "vsBot") : dt("vsHuman"))}</p>
+      <p class="duel-mode">${escapeHtml(duel.guide ? dt("guideMode") : duel.mode === "bot" ? dt("vsBot") + " · " + aiLevelName(duel.difficulty) : dt("vsHuman"))}</p>
       ${duel.playerDeck ? `<p class="duel-cpu">${escapeHtml(dt("playerUsing", { name: duel.playerDeck }))}</p>` : ""}
       ${duel.cpuDeck ? `<p class="duel-cpu">${escapeHtml(dt(duel.mode === "bot" ? "cpuUsing" : "foeUsing", { name: duel.cpuDeck }))}</p>` : ""}
       ${endSummaryMarkup()}
@@ -10436,6 +10487,14 @@ function onDuelClick(event) {
     if (![0, 10, 20, 40].includes(minutes)) return;
     matchMinutes = minutes;
     localStorage.setItem("mhr_duel_minutes", String(minutes));
+    renderDuel();
+    return;
+  }
+  if (button.dataset.botLevel && !duel) {
+    const level = button.dataset.botLevel;
+    if (!BOT_LEVELS.includes(level)) return;
+    aiLevel = level;
+    try { localStorage.setItem("mhr_bot_level", level); } catch (error) { /* the choice still applies this visit */ }
     renderDuel();
     return;
   }

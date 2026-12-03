@@ -2219,3 +2219,24 @@ body.has-guide-callout .duel-guide {
   border-radius: 0.15rem;
   padding: 0 0.1rem;
 }
+
+/* AI level chips */
+.duel-levels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+  margin: 8px 0 0;
+}
+.duel-levels-label {
+  font-size: 0.8rem;
+  color: var(--subtext);
+  letter-spacing: 0.04em;
+}
+.duel-levels .chip.is-on {
+  background: linear-gradient(180deg, #89b4fa, #74a0f0);
+  border-color: rgba(30, 30, 46, 0.3);
+  color: #11111b;
+  font-weight: 800;
+}
