@@ -151,7 +151,6 @@ function showTab(id) {
 }
 document.querySelectorAll(".tab").forEach((b) => b.onclick = () => { showTab(b.dataset.tab); history.replaceState(null, "", "#" + b.dataset.tab); });
 if (location.hash) showTab(location.hash.slice(1));
-$("#go").click();
 function advise(ph, s) {
   const ahead = s.myTl - s.foeTl;
   const deckRace = s.foeLib - s.myLib;
@@ -214,6 +213,8 @@ $("#file").onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
   try { const t = await f.text(); JSON.parse(t); $("#imported").textContent = t; } catch { $("#imported").textContent = "不是有效 JSON"; }
 };
+
+$("#go").click();
 </script>
 </body>
 </html>
