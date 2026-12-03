@@ -2970,6 +2970,7 @@ const TRIG_PATTERNS = [
   { re: /^When this card enters the field by calling, if you have red characters in BASE, you may place the top 2 cards of your deck face down into your BASE\.?$/i, build: () => ({ when: "call", optional: true, gate: "red-base", steps: [{ op: "set-many", n: 2, ask: true, cost: true }] }) },
   { re: /^When this card enters the field by calling, you move 1 of your opponent's characters with 【Human】 in their features and Power (\d+) or higher from BATTLE to your opponent's BASE\. If you do, you cover that character\.?$/i, build: (m) => ({ when: "call", optional: false, steps: [{ op: "move-zone", from: "battle", to: "base", feature: "Human", powerMin: Number(m[1]), cover: true, cost: true }] }) },
   { re: /^When this card enters the field by calling, if you have the characters with 【([^】]+)】 in their names in the field except this card, you may retreat 1 of your opponent's characters with Lv(\d+) or below in BATTLE\.?$/i, build: (m) => ({ when: "call", optional: true, gate: "other-name", gateName: m[1], steps: [{ op: "retreat-unit", side: "foe", zone: "battle", lvMax: Number(m[2]), cost: true }] }) },
+  { re: /^You reveal the top (\d+) cards of your deck, place 1 (?:([A-Za-z]+) )?character of them with Lv(\d+) and 【([^】]+)】 or 【([^】]+)】 in their features onto your field and discard the rest\.?$/i, build: (m) => ({ steps: [{ op: "look", n: Number(m[1]), color: m[2] || "", lvExact: Number(m[3]), featureAny: [m[4], m[5]], rest: "retreat" }] }) },
   { re: /^When this card enters the field by call+ing, you show the top (\d+) cards of your deck, add 1 of them with 【([^】]+)】 in their features to your HAND and discard the rest\.?$/i, build: (m) => ({ when: "call", optional: false, steps: [{ op: "look", n: Number(m[1]), feature: m[2], rest: "retreat" }] }) },
   { re: /^When this card enters the field by calling, if you have the characters with 【([^】]+)】 in their features in the field except this card, you may retreat 1 of your opponent's characters with Lv(\d+) or below and 【([A-Z]+)】 in their effects in the field\.?$/i, build: (m) => ({ when: "call", optional: true, gate: "other-feature", gateFeature: m[1], steps: [{ op: "retreat-unit", side: "foe", zone: "field", lvMax: Number(m[2]), effectHas: m[3], cost: true }] }) },
   { re: /^When this card enters the field by calling, you may place 1 of your characters with Lv(\d+) or below and 【([^】]+)】 in their names from RETREAT into your field\.?$/i, build: (m) => ({ when: "call", optional: true, steps: [{ op: "play-from", from: "retreat", to: "field", lvMax: Number(m[1]), name: m[2], cost: true }] }) },
@@ -3424,7 +3425,12 @@ function consumeClause(text, full) {
     [/^you swap .+?(?= if you do|$)/i, (m) => ({ step: { op: "swap", ...looseFilter(m[0]), fromHand: /this card in HAND/i.test(m[0]), focus: /that character/i.test(m[0]), withHost: /this card on the field and (?:that character|the character this card is attached to)/i.test(m[0]) }, used: m[0].length })],
     [/^you copy .+?(?= if you do|$)/i, (m) => ({ step: { op: "copy" }, used: m[0].length })],
     [/^you show (?:the )?top (?:(\d+) )?cards? of your deck.+?(?= if you do|$)/i, (m) => ({ step: { op: "reorder", n: m[1] ? Number(m[1]) : 1 }, used: m[0].length })],
-    [/^you reveal (?:the )?top (?:(\d+) )?cards? of your deck.+?(?= if you do|$)/i, (m) => ({ step: { op: "look", n: m[1] ? Number(m[1]) : 1, rest: /prune the rest/i.test(full) ? "void" : "retreat", feature: (full.match(/with 【([^】]+)】/i) || [])[1] || "" }, used: m[0].length })],
+    [/^you reveal (?:the )?top (?:(\d+) )?cards? of your deck.+?(?= if you do|$)/i, (m) => {
+      const any = full.match(/【([^】]+)】 or 【([^】]+)】/i);
+      const lv = full.match(/with Lv(\d+)/i);
+      const col = full.match(/place 1 ([A-Za-z]+) character/i);
+      return { step: { op: "look", n: m[1] ? Number(m[1]) : 1, rest: /prune the rest/i.test(full) ? "void" : "retreat", feature: any ? "" : ((full.match(/with 【([^】]+)】/i) || [])[1] || ""), featureAny: any ? [any[1], any[2]] : [], lvExact: lv ? Number(lv[1]) : 0, color: col ? col[1].toLowerCase() : "" }, used: m[0].length };
+    }],
     [/^(?:this card|that character) (?:may )?takes? BATTLE(?:-BASE)? Move once/i, (m) => ({ step: { op: "effect-move", self: /this card/i.test(m[0]) }, used: m[0].length })],
     [/^you retreat that target/i, (m) => ({ step: { op: "retreat-unit", side: "foe", zone: "battle", target: true }, used: m[0].length })],
     [/^you retreat that character/i, (m) => ({ step: { op: "retreat-unit", side: "foe", zone: "battle", focus: true }, used: m[0].length })],
@@ -4834,7 +4840,16 @@ function runLook(job, step) {
     checkEmptyDeck(job.owner);
   }
   const feature = step.feature ? displayTrait(step.feature) : "";
-  const eligibleAt = (id) => cardOk(cardById.get(id), null, { feature: step.feature, lvExact: step.lvExact, lvMin: step.lvMin, lvMax: step.lvMax }, job.context);
+  const eligibleAt = (id) => {
+    const c = cardById.get(id);
+    if (!c) return false;
+    if (step.color && String(c.color || "").toLowerCase() !== String(step.color).toLowerCase()) return false;
+    if (Array.isArray(step.featureAny) && step.featureAny.length) {
+      const feats = String(c.feature || "").split(/[\/,·、|]+/).map((x) => x.trim());
+      if (!step.featureAny.some((f) => feats.includes(f))) return false;
+    }
+    return cardOk(c, null, { feature: step.feature, lvExact: step.lvExact, lvMin: step.lvMin, lvMax: step.lvMax }, job.context);
+  };
   if (duel.winner !== null) return dumpLook(job, step, job.looked.findIndex(eligibleAt));
   const options = job.looked.map((id, index) => {
     const eligible = eligibleAt(id);
