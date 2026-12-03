@@ -2240,3 +2240,47 @@ body.has-guide-callout .duel-guide {
   color: #11111b;
   font-weight: 800;
 }
+
+/* effect dialog: modal mask, docked bottom-right on desktop, bottom sheet on phones */
+.duel-ask-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 1rem calc(16rem + 1rem) 5.4rem 1rem;
+  background: rgba(6, 10, 20, 0.55);
+  backdrop-filter: blur(2px);
+}
+.duel-ask {
+  position: relative;
+  left: auto;
+  right: auto;
+  top: auto;
+  bottom: auto;
+  transform: none;
+  width: min(22rem, 40vw);
+  max-height: min(62vh, 34rem);
+  overflow: auto;
+  text-align: left;
+}
+.duel-ask p { text-align: left; }
+.duel-ask.is-wide { width: min(26rem, 44vw); }
+.duel-ask.is-look { width: min(34rem, 60vw); }
+@media (max-width: 820px) {
+  .duel-ask-mask {
+    padding: 0.5rem;
+  }
+  .duel-ask {
+    width: 100%;
+    max-height: 52vh;
+    border-radius: 1rem 1rem 0.6rem 0.6rem;
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  }
+  .duel-ask.is-wide,
+  .duel-ask.is-look {
+    width: 100%;
+    max-height: 58vh;
+  }
+}

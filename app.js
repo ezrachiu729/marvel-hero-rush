@@ -2118,6 +2118,7 @@ const DUEL_TEXT = {
   fxSetHand: { zh: "{card}：盖放对手 1 张手牌到基地。", tw: "{card}：蓋放對手 1 張手牌到基地。", en: "{card}: set 1 card from the opponent's hand face down." },
   fxConfirm: { zh: "要发动 {card} 吗？", tw: "要發動 {card} 嗎？", en: "Use {card}?" },
   fxDo: { zh: "发动", tw: "發動", en: "Use it" },
+  fxProgress: { zh: "已选 {got}/{need}", tw: "已選 {got}/{need}", en: "picked {got}/{need}" },
   fxPass: { zh: "不发动", tw: "不發動", en: "Skip" },
   fxDone: { zh: "选完了", tw: "揀完了", en: "Done" },
   zoneVoid: { zh: "虚空", tw: "虛空", en: "VOID" },
@@ -7322,10 +7323,14 @@ function effectAskMarkup() {
   if (duel.mode === "bot" && duel.pending?.autoPick != null) return "";
   const card = cardById.get(duel.pending.cardId);
   const options = duel.pending.options || [];
+  const activeJob = duel.fx?.[0];
+  const activeStep = activeJob?.script?.steps?.[activeJob.step];
+  const picked = (activeJob?.heldPicks || []).length;
+  const progress = activeStep && activeStep.n > 1 ? `（${dt("fxProgress", { got: picked, need: activeStep.n })}）` : "";
   if (duel.pending.look) {
     const faces = options.map((opt, index) => (opt.lookAt >= 0 ? lookCardMarkup(opt, index) : "")).join("");
     const extra = options.map((opt, index) => (opt.lookAt >= 0 ? "" : `<button type="button" class="primary-btn" data-duel-fx="${index}">${escapeHtml(opt.label)}</button>`)).join("");
-    return `<div class="duel-ask is-wide is-look"><p>${escapeHtml(duel.pending.text || "")}</p><div class="look-row">${faces}</div>${extra ? `<div class="duel-ask-actions">${extra}</div>` : ""}</div>`;
+    return `<div class="duel-ask-mask"><div class="duel-ask is-wide is-look"><p>${escapeHtml((duel.pending.text || "") + progress)}</p><div class="look-row">${faces}</div>${extra ? `<div class="duel-ask-actions">${extra}</div>` : ""}</div></div>`;
   }
   const buttons = options.map((opt, index) => {
     if (opt.hidden) {
@@ -7336,7 +7341,7 @@ function effectAskMarkup() {
     const face = faceCard && artThumb(faceCard) ? `<img src="${escapeHtml(artThumb(faceCard))}" alt="">` : "";
     return `<button type="button" class="${opt.pass ? "ghost-btn" : "primary-btn"}" data-duel-fx="${index}">${face}${escapeHtml(opt.label)}</button>`;
   }).join("");
-  return `<div class="duel-ask is-wide">${askFace(card)}<p>${escapeHtml(duel.pending.text || "")}</p><div class="duel-ask-actions">${buttons}</div></div>`;
+  return `<div class="duel-ask-mask"><div class="duel-ask is-wide">${askFace(card)}<p>${escapeHtml((duel.pending.text || "") + progress)}</p><div class="duel-ask-actions">${buttons}</div></div></div>`;
 }
 
 function restUnit(unit) {
@@ -10295,7 +10300,6 @@ function renderDuel() {
       ${payAskMarkup()}
       ${baseAskMarkup()}
       ${moveAskMarkup()}
-      ${effectAskMarkup()}
       ${noticeMarkup()}
       ${airMarkup()}
       ${wingOrderMarkup()}
@@ -10320,6 +10324,7 @@ function renderDuel() {
         <button type="button" class="ghost-btn" data-duel-start="menu" data-duel-replay="1" data-duel-mode="${duel.mode || "pvp"}"${duel.guide ? " data-duel-guide=\"1\"" : ""}>${dt("again")}</button>
       </div>
     </aside>
+    ${effectAskMarkup()}
     ${cover}
   </div>`);
   markGuideTarget();
