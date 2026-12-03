@@ -1227,7 +1227,14 @@ button.banner:hover, button.banner.is-open { box-shadow: 0 0 0 2px #fbbf24, inse
 .duel-stats ul { margin: 0.35rem 0 0; padding: 0; list-style: none; max-height: 7.2rem; overflow: auto; }
 .duel-stats li { font-size: 0.78rem; color: #e2e8f0; line-height: 1.45; }
 .duel-mode { margin: 0; color: #fde68a; font-weight: 800; letter-spacing: 0.06em; }
-.duel-mat.is-menu { overflow: auto; }
+.duel-mat.is-menu {
+  overflow: auto;
+  align-items: flex-start;
+}
+.duel-mat.is-menu .duel-menu {
+  margin: 0 auto;
+  padding: 1.4rem 1rem 2.2rem;
+}
 .duel-mat.is-menu .duel-menu > p {
   max-width: 36rem;
   max-height: 6.5rem;
