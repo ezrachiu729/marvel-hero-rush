@@ -145,10 +145,13 @@ const DATA = {
   }
 };
 const $ = (s) => document.querySelector(s);
-document.querySelectorAll(".tab").forEach((b) => b.onclick = () => {
-  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x === b));
-  document.querySelectorAll("section").forEach((s) => s.classList.toggle("on", s.id === b.dataset.tab));
-});
+function showTab(id) {
+  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("on", x.dataset.tab === id));
+  document.querySelectorAll("section").forEach((s) => s.classList.toggle("on", s.id === id));
+}
+document.querySelectorAll(".tab").forEach((b) => b.onclick = () => { showTab(b.dataset.tab); history.replaceState(null, "", "#" + b.dataset.tab); });
+if (location.hash) showTab(location.hash.slice(1));
+$("#go").click();
 function advise(ph, s) {
   const ahead = s.myTl - s.foeTl;
   const deckRace = s.foeLib - s.myLib;
