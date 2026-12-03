@@ -6349,10 +6349,7 @@ function runDetachLv(job, step) {
 
 function runDetachBattle(job) {
   const unit = findByUid(job.uid)?.unit;
-  const incoming = job.context?.attachId;
-  const attached = (unit?.attached || [])
-    .map((item, index) => ({ id: item.id, index, owner: item.owner }))
-    .filter((item) => !incoming || item.id !== incoming);
+  const attached = (unit?.attached || []).map((item, index) => ({ id: item.id, index, owner: item.owner }));
   if (!attached.length) {
     duelLog(dt("fxNone"));
     return "ok";
@@ -6367,7 +6364,6 @@ function runDetachBattle(job) {
     }
     const placed = freshUnit(item.id, false);
     dest[slots[0].key] = placed;
-    queueCardFx(item.owner, placed.uid, "enter", { from: "attach" });
     markOnce(job);
     duelLog(dt("fxPlace", { card: fxNo(job), target: idNo(item.id) }));
     return "ok";
@@ -6579,7 +6575,6 @@ function resolveFxPick(job, step, choice) {
     else {
       const placed = freshUnit(item.id, false);
       duel.players[item.owner][slots[0].key] = placed;
-      queueCardFx(item.owner, placed.uid, "enter", { from: "attach" });
     }
     return "ok";
   }
