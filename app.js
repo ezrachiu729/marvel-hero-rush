@@ -7939,11 +7939,19 @@ function demoTick() {
     if (fx) { fx.click(); return; }
   }
   const handEls = () => [...document.querySelectorAll("[data-duel-hand]")].filter((x) => x.offsetParent);
-  const lvOf = (el) => { const i = Number(el.dataset.duelHand); const c = cardById.get(me().hand[i]); return c ? Number(c.level) || 9 : 9; };
+  const cardOf = (el) => cardById.get(me().hand[Number(el.dataset.duelHand)]) || null;
+  const lvOf = (el) => { const c = cardOf(el); return c ? Number(c.level) || 9 : 9; };
+  const actiOf = (el) => { const c = cardOf(el); return !!(c && /ACTI/.test(c.effect_type || "")); };
   if (duel.phase === "action") {
-    if (duel.pending) { const h = handEls()[0]; if (h) { h.click(); return; } }
+    if (duel.pending) {
+      const slot = document.querySelector("[data-duel-slot]") || document.querySelector("[data-duel-target]");
+      if (slot) { slot.click(); return; }
+      const h = handEls()[0]; if (h) { h.click(); return; }
+    }
     if (!duel.deployed) { const dep = demoFindButton(["基地部署"]); if (dep) { dep.click(); return; } }
-    const cheap = handEls().filter((el) => lvOf(el) <= 3);
+    const callBtn = [...document.querySelectorAll("[data-duel-action]")].find((b) => b.dataset.duelAction === "call" && b.offsetParent && !b.disabled);
+    if (!duel.pending && duel.calls < callLimit() && callBtn) { callBtn.click(); return; }
+    const cheap = handEls().filter((el) => lvOf(el) <= 3 && !actiOf(el));
     if (duel.calls < callLimit() && cheap.length) { cheap[0].click(); return; }
     const end = demoFindButton(["結束行動"]); if (end) { end.click(); return; }
   }
