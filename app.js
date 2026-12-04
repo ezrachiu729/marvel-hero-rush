@@ -7995,7 +7995,19 @@ async function startDemoDuel() {
   screen = "duel"; applyScreen(); renderDuel();
   duel.demo = true;
   clearInterval(duelDemoTimer);
-  duelDemoTimer = setInterval(demoTick, 900);
+  if (/play=1/.test(location.search)) {
+    duel.demoGuide = true;
+    duelDemoTimer = setInterval(demoGuideTick, 500);
+  } else {
+    duelDemoTimer = setInterval(demoTick, 900);
+  }
+}
+function demoGuideTick() {
+  if (!duel) return;
+  let cap = document.getElementById("demo-cap");
+  if (!cap) { cap = document.createElement("div"); cap.id = "demo-cap"; cap.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:200;background:rgba(11,12,20,.94);border:1px solid rgba(137,180,250,.4);border-radius:12px;padding:10px 18px;font:600 15px/1.5 system-ui,sans-serif;color:#e6e9f5;box-shadow:0 12px 30px rgba(0,0,0,.5);max-width:80vw;text-align:center"; document.body.appendChild(cap); }
+  const tips = { order: "先猜拳：按石頭／剪刀／布", mulligan: "起手 6 張：按「不調整」或換牌", handoff: "換手：按畫面提示繼續", action: "行動階段：按「基地部署」蓋 1 張，或點手牌號召（最多 3 次），完成後按「結束行動」", battle: "戰鬥階段：可先調整位置，然後逐隻角色攻擊（先鋒→側翼→後衛）", counter: "應對階段：有 COUNTER 手牌可召喚，否則按「應對結束」", discard: "結束回合：手牌超過 9 張要棄牌" };
+  cap.textContent = duel.phase === "over" ? "完成！你已經打完一局。" : ("教學（你落場打）：" + (tips[duel.phase] || ""));
 }
 
 function startBotReplay(items) {
@@ -9304,7 +9316,7 @@ function botPolicyOf(player) {
   return botPolicyFlags[player?.index] || { call: false, discard: false, attack: false, acti: false, mcts: false };
 }
 
-const BOT_LEVELS = ["auto", "easy", "normal", "hard"];
+const BOT_LEVELS = ["easy", "normal"];
 
 function aiLevelName(level) {
   return dt(level === "easy" ? "botEasy" : level === "hard" ? "botHard" : level === "normal" ? "botNormal" : "botAuto");
