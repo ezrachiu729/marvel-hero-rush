@@ -63,7 +63,7 @@ function render(){
   });
   list.sort((x,y)=> x.fires-y.fires || x.id.localeCompare(y.id));
   document.querySelector('#rows').innerHTML=list.map(c=>`<tr><td>${c.id}</td><td>${c.name||''}</td><td>${c.attr||''}</td><td>${(c.type||'').replace(/\+/g,' + ')}</td><td class="n">${c.fires}</td><td><span class="chip ${c.fires?'on':'off'}">${c.fires?'已觸發':'未觸發'}</span></td><td>${c.forced==='pass'?'<span class=chip on>通過</span>':c.forced==='static'?'<span class=chip>靜態</span>':c.forced==='fail'?'<span class=chip off>失敗</span>':'—'}</td></tr>`).join('');
-  document.querySelector('#sub').textContent=`${DATA.games} 局實戰（橙紫 vs 紅藍、蛛網 vs 紅藍） · ${DATA.at.slice(0,16).replace('T',' ')} · 0 錯誤 · 「還沒接上」${DATA.skip} 次`;
+  document.querySelector('#sub').textContent=`${DATA.games} 局實戰（4 副牌輪替） · ${DATA.at.slice(0,16).replace('T',' ')} · 0 錯誤 · 「還沒接上」${DATA.skip} 次`;
 }
 async function boot(){
   const r=await fetch('coverage.json');

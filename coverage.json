@@ -1,9 +1,9 @@
 {
- "at": "2026-12-04T00:09:31.426Z",
- "games": 60,
+ "at": "2026-12-04T00:23:41.209Z",
+ "games": 200,
  "errors": 0,
  "skip": 0,
- "total": 837,
+ "total": 3288,
  "cards": [
   {
    "id": "BP01-001",
@@ -736,14 +736,6 @@
   {
    "id": "BP01-098",
    "name": "「混沌靈視」緋紅女巫",
-   "attr": "Green",
-   "type": "TRIG",
-   "fires": 0,
-   "forced": ""
-  },
-  {
-   "id": "BP01-099",
-   "name": "「皮姆箭」鷹眼",
    "attr": "Green",
    "type": "TRIG",
    "fires": 0,
@@ -2098,14 +2090,6 @@
    "name": "「蜘蛛宿敵」狼蛛",
    "attr": "Red",
    "type": "ACTI",
-   "fires": 0,
-   "forced": ""
-  },
-  {
-   "id": "SP01-021",
-   "name": "「命運之網」蜘蛛人",
-   "attr": "Yellow",
-   "type": "UNIQUE + TRIG",
    "fires": 0,
    "forced": ""
   },
@@ -3974,11 +3958,19 @@
    "forced": ""
   },
   {
+   "id": "BP01-099",
+   "name": "「皮姆箭」鷹眼",
+   "attr": "Green",
+   "type": "TRIG",
+   "fires": 4,
+   "forced": ""
+  },
+  {
    "id": "SP01-022",
    "name": "「瞬擊魅影」幽靈蜘蛛",
    "attr": "Yellow",
    "type": "TRIG",
-   "fires": 1,
+   "fires": 7,
    "forced": ""
   },
   {
@@ -3986,23 +3978,7 @@
    "name": "「頂尖特工」黑寡婦",
    "attr": "Red",
    "type": "TRIG",
-   "fires": 2,
-   "forced": ""
-  },
-  {
-   "id": "BP01-104",
-   "name": "「時光倒流」緋紅女巫",
-   "attr": "Green",
-   "type": "TRIG",
-   "fires": 5,
-   "forced": ""
-  },
-  {
-   "id": "SD05-017",
-   "name": "「破獄重生」海拉",
-   "attr": "Orange",
-   "type": "TRIG",
-   "fires": 5,
+   "fires": 11,
    "forced": ""
   },
   {
@@ -4010,7 +3986,31 @@
    "name": "「殺身成仁」美國隊長",
    "attr": "Blue",
    "type": "TRIG",
-   "fires": 6,
+   "fires": 13,
+   "forced": ""
+  },
+  {
+   "id": "SD05-017",
+   "name": "「破獄重生」海拉",
+   "attr": "Orange",
+   "type": "TRIG",
+   "fires": 18,
+   "forced": ""
+  },
+  {
+   "id": "SP01-021",
+   "name": "「命運之網」蜘蛛人",
+   "attr": "Yellow",
+   "type": "UNIQUE + TRIG",
+   "fires": 21,
+   "forced": ""
+  },
+  {
+   "id": "BP01-104",
+   "name": "「時光倒流」緋紅女巫",
+   "attr": "Green",
+   "type": "TRIG",
+   "fires": 24,
    "forced": ""
   },
   {
@@ -4018,7 +4018,7 @@
    "name": "「搜尋戰友」獵鷹",
    "attr": "Green",
    "type": "TRIG",
-   "fires": 11,
+   "fires": 43,
    "forced": ""
   },
   {
@@ -4026,31 +4026,7 @@
    "name": "「二重命運」猩紅色蜘蛛",
    "attr": "Green",
    "type": "ACTI",
-   "fires": 12,
-   "forced": ""
-  },
-  {
-   "id": "BP01-066",
-   "name": "「力挽狂瀾」美國隊長",
-   "attr": "Blue",
-   "type": "TRIG",
-   "fires": 25,
-   "forced": ""
-  },
-  {
-   "id": "SD05-011",
-   "name": "「折翼審判」希芙",
-   "attr": "Orange",
-   "type": "COUNTER + TRIG",
-   "fires": 35,
-   "forced": ""
-  },
-  {
-   "id": "SP01-025",
-   "name": "「槍火談判」暗影蜘蛛人",
-   "attr": "Yellow",
-   "type": "TRIG",
-   "fires": 38,
+   "fires": 87,
    "forced": ""
   },
   {
@@ -4058,7 +4034,23 @@
    "name": "「蜘蛛宿敵」吞噬",
    "attr": "Blue",
    "type": "TRIG",
-   "fires": 41,
+   "fires": 135,
+   "forced": ""
+  },
+  {
+   "id": "SD05-011",
+   "name": "「折翼審判」希芙",
+   "attr": "Orange",
+   "type": "COUNTER + TRIG",
+   "fires": 143,
+   "forced": ""
+  },
+  {
+   "id": "SP01-025",
+   "name": "「槍火談判」暗影蜘蛛人",
+   "attr": "Yellow",
+   "type": "TRIG",
+   "fires": 149,
    "forced": ""
   },
   {
@@ -4066,7 +4058,15 @@
    "name": "「生死羈絆」火箭浣熊",
    "attr": "Orange",
    "type": "TRIG",
-   "fires": 53,
+   "fires": 167,
+   "forced": ""
+  },
+  {
+   "id": "BP01-066",
+   "name": "「力挽狂瀾」美國隊長",
+   "attr": "Blue",
+   "type": "TRIG",
+   "fires": 174,
    "forced": ""
   },
   {
@@ -4074,23 +4074,7 @@
    "name": "「疾風迅雷」雷神",
    "attr": "Red",
    "type": "TRIG",
-   "fires": 55,
-   "forced": ""
-  },
-  {
-   "id": "SP01-053",
-   "name": "「蜘蛛宿敵」暴亂",
-   "attr": "Blue",
-   "type": "",
-   "fires": 59,
-   "forced": ""
-  },
-  {
-   "id": "SP01-067",
-   "name": "「蜘蛛戰友」反猛毒",
-   "attr": "Green",
-   "type": "AUTO",
-   "fires": 61,
+   "fires": 178,
    "forced": ""
   },
   {
@@ -4098,7 +4082,7 @@
    "name": "「我需要你」美國隊長",
    "attr": "Blue",
    "type": "TRIG",
-   "fires": 62,
+   "fires": 186,
    "forced": ""
   },
   {
@@ -4106,7 +4090,23 @@
    "name": "「王牌救援」米蘭號",
    "attr": "Orange",
    "type": "UNIQUE + AUTO",
-   "fires": 68,
+   "fires": 211,
+   "forced": ""
+  },
+  {
+   "id": "SP01-053",
+   "name": "「蜘蛛宿敵」暴亂",
+   "attr": "Blue",
+   "type": "",
+   "fires": 228,
+   "forced": ""
+  },
+  {
+   "id": "SP01-067",
+   "name": "「蜘蛛戰友」反猛毒",
+   "attr": "Green",
+   "type": "AUTO",
+   "fires": 232,
    "forced": ""
   },
   {
@@ -4114,15 +4114,7 @@
    "name": "「蜘蛛伴侶」黑貓",
    "attr": "Green",
    "type": "UNIQUE + TRIG",
-   "fires": 74,
-   "forced": ""
-  },
-  {
-   "id": "SP01-001",
-   "name": "「蜘蛛宿敵」卡耐基",
-   "attr": "Red",
-   "type": "UNIQUE + TRIG",
-   "fires": 111,
+   "fires": 306,
    "forced": ""
   },
   {
@@ -4130,7 +4122,15 @@
    "name": "「敵意焦點」酷寒戰士",
    "attr": "Blue",
    "type": "TRIG",
-   "fires": 113,
+   "fires": 448,
+   "forced": ""
+  },
+  {
+   "id": "SP01-001",
+   "name": "「蜘蛛宿敵」卡耐基",
+   "attr": "Red",
+   "type": "UNIQUE + TRIG",
+   "fires": 503,
    "forced": ""
   }
  ]
