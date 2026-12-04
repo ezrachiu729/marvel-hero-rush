@@ -7897,7 +7897,8 @@ function orderMarkup() {
     return `<div class="duel-cover">${spin}<p>${escapeHtml(line)}</p><p>${escapeHtml(dt("orderWin", { name: playerName(order.winner) }))}</p><div class="order-row"><button type="button" class="primary-btn" data-order-seat="first">${escapeHtml(dt("orderFirst"))}</button><button type="button" class="primary-btn" data-order-seat="second">${escapeHtml(dt("orderSecond"))}</button></div></div>`;
   }
   const hint = dt("orderPickRps", { name: playerName(order.seat) });
-  const buttons = ["rock", "scissors", "paper"].map((id) => `<button type="button" class="primary-btn" data-order-pick="${id}">${escapeHtml(dt(id === "rock" ? "orderRock" : id === "scissors" ? "orderScissors" : "orderPaper"))}</button>`).join("");
+  let lastRps = ""; try { lastRps = localStorage.getItem("mhr_rps_last") || ""; } catch (e) {}
+  const buttons = ["rock", "scissors", "paper"].map((id) => `<button type="button" class="primary-btn${id === lastRps ? " is-last" : ""}" data-order-pick="${id}">${escapeHtml(dt(id === "rock" ? "orderRock" : id === "scissors" ? "orderScissors" : "orderPaper"))}</button>`).join("");
   return `<div class="duel-cover"><p class="order-heading">${escapeHtml(dt("orderTitle"))}</p><p>${escapeHtml(hint)}</p><div class="order-row">${buttons}</div></div>`;
 }
 
@@ -10308,6 +10309,30 @@ function pvpObserve() {
   pvpObserver.observe(root, { childList: true, subtree: true });
 }
 
+let orderCountdownTimer = null;
+function startOrderCountdown() {
+  const cover = document.querySelector(".duel-cover");
+  if (!cover) { revealOrder(); return; }
+  document.getElementById("order-countdown")?.remove();
+  const box = document.createElement("div");
+  box.id = "order-countdown";
+  box.className = "order-countdown";
+  box.innerHTML = '<b>3</b><button type="button" data-skip="1">跳過</button>';
+  cover.appendChild(box);
+  let n = 3;
+  const finish = () => { clearTimeout(orderCountdownTimer); box.remove(); revealOrder(); };
+  const tick = () => {
+    const b = box.querySelector("b");
+    if (!b) return;
+    if (n === 0) { finish(); return; }
+    b.textContent = n;
+    n -= 1;
+    orderCountdownTimer = setTimeout(tick, 420);
+  };
+  box.querySelector("[data-skip]").onclick = (e) => { e.stopPropagation(); finish(); };
+  tick();
+}
+
 function renderDuel() {
   const root = $("duel-view");
   if (!root) return;
@@ -10596,7 +10621,11 @@ function onDuelClick(event) {
     if (button.dataset.orderMethod) chooseOrderMethod(button.dataset.orderMethod);
     else if (button.dataset.orderReady === "1" && order?.pass) order.pass = false;
     else if (button.dataset.orderReady === "choose" && order?.passChoose) order.passChoose = false;
-    else if (button.dataset.orderPick != null && order && !order.reveal && !order.pass) orderPick(button.dataset.orderPick);
+    else if (button.dataset.orderPick != null && order && !order.reveal && !order.pass) {
+    try { localStorage.setItem("mhr_rps_last", button.dataset.orderPick); } catch (e) {}
+    orderPick(button.dataset.orderPick);
+    startOrderCountdown();
+  }
     else if (button.dataset.orderAgain) orderRetry();
     else if (button.dataset.orderSeat) chooseOrderSeat(button.dataset.orderSeat);
     renderDuel();

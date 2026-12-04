@@ -2293,3 +2293,10 @@ body.has-guide-callout .duel-guide {
 .focus-body strong{font-size:.98rem}
 .focus-body em{font-style:normal;font-size:.78rem;color:#a6adc8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .focus-card:hover{background:rgba(137,180,250,.16)}
+
+.order-countdown{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:rgba(17,17,27,.55);border-radius:16px;z-index:5}
+.order-countdown b{font-size:4.4rem;color:#89b4fa;text-shadow:0 6px 24px rgba(0,0,0,.6);animation:oc-pop .42s ease-out}
+.order-countdown [data-skip]{background:transparent;border:1px solid rgba(205,214,244,.45);color:#cdd6f4;border-radius:999px;padding:6px 14px;font-size:.8rem;cursor:pointer}
+@keyframes oc-pop{0%{transform:scale(.6);opacity:.2}100%{transform:scale(1);opacity:1}}
+.duel-cover{position:relative}
+.primary-btn.is-last{outline:2px solid rgba(137,180,250,.8);outline-offset:2px}
