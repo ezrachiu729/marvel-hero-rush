@@ -16,6 +16,27 @@ h1{font-size:1.15rem;margin:0}.meta{color:var(--sub);font-size:.8rem;margin:4px 
 button{background:#1d2030;color:var(--text);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font:inherit;cursor:pointer}
 button.p{background:var(--blue);color:#0f1118;border-color:var(--blue);font-weight:800}
 .dots{margin-left:auto;display:flex;gap:5px}.dot{width:8px;height:8px;border-radius:50%;background:#343650}.dot.on{background:var(--blue)}
+
+@media (max-width: 820px) {
+  body { padding: 10px 10px 26px; }
+  .stage { max-height: 54vh; }
+  .stage img { width: auto; max-width: 100%; max-height: 54vh; display: block; margin: 0 auto; }
+  .rect { display: none; }
+  .cap { font-size: 14px; padding: 12px 14px; }
+  .bar { flex-wrap: wrap; gap: 8px; }
+}
+.hint-rotate { display: none; }
+@media (max-width: 820px) and (orientation: portrait) {
+  .hint-rotate { display: block; color: #a3a9c2; font-size: 12px; margin-top: 6px; }
+}
+
+html, body { overflow-x: hidden; }
+.cap { word-break: break-word; }
+@media (max-width: 820px) {
+  .bar button, .bar .btn { font-size: 12px; padding: 7px 10px; }
+  h1 { font-size: 17px; }
+  .sub { font-size: 12px; }
+}
 </style></head><body><div class="wrap">
 <h1>實戰示範：紅藍 vs Spidy（Spidy 先手）</h1>
 <p class="meta">場地就是遊戲本身的棋盤（截圖）；牌組來源：公開牌組 red blue vs spidey try（原封 copy）。字幕跟規則書頁碼。按「播放」自動播，或按「下一步」自己看。</p>
