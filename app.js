@@ -662,7 +662,7 @@ function renderLandingFocus() {
   const card = pool[h % pool.length] || cards[0];
   host.hidden = false;
   host.innerHTML = `<button type="button" class="focus-card" data-focus-card="${escapeHtml(card.id)}">
-    <img src="${thumbSrc(card.image)}" alt="" loading="lazy" decoding="async">
+    <img src="${thumbSrc(card.image)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">
     <span class="focus-body"><b>今日焦點</b><strong>${escapeHtml(card.name_zh || card.name || "")}</strong>
     <em>${escapeHtml((card.effect_zh || card.effect || "").slice(0, 46))}…</em></span></button>`;
   host.querySelector(".focus-card").onclick = () => openPreview(card.id);
