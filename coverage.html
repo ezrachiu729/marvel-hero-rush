@@ -35,14 +35,15 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
     <div class="stat"><b id="s-fired">-</b><span>至少觸發 1 次</span></div>
     <div class="stat"><b id="s-never">-</b><span>未觸發（可能未抽到）</span></div>
     <div class="stat"><b id="s-exec">-</b><span>效果執行總次數</span></div>
+    <div class="stat"><b id="s-assert">-</b><span>數值斷言通過</span></div>
   </div>
   <div class="tools">
     <input id="q" placeholder="搜尋卡名 / 卡號…">
-    <select id="f"><option value="all">全部</option><option value="fired">已觸發</option><option value="never">未觸發</option><option value="trig">有觸發類效果</option><option value="forced">強制測試通過</option></select>
+    <select id="f"><option value="all">全部</option><option value="fired">已觸發</option><option value="never">未觸發</option><option value="trig">有觸發類效果</option><option value="forced">強制測試通過</option><option value="asserted">數值斷言通過</option></select>
     <select id="attr"><option value="">全部顏色</option></select>
   </div>
   <table>
-    <thead><tr><th>卡號</th><th>卡名</th><th>顏色</th><th>類型</th><th class="n">觸發次數</th><th>實戰</th><th>強制測試</th></tr></thead>
+    <thead><tr><th>卡號</th><th>卡名</th><th>顏色</th><th>類型</th><th class="n">觸發次數</th><th>實戰</th><th>強制測試</th><th>數值斷言</th></tr></thead>
     <tbody id="rows"></tbody>
   </table>
 </main>
@@ -59,10 +60,11 @@ function render(){
     if(f==='never' && c.fires>0) return false;
     if(f==='trig' && !/TRIG|ACTI|COUNTER|AUTO/.test(c.type||'')) return false;
     if(f==='forced' && !['pass','script'].includes(c.forced)) return false;
+      if(f==='asserted' && !c.asserted) return false;
     return true;
   });
   list.sort((x,y)=> x.fires-y.fires || x.id.localeCompare(y.id));
-  document.querySelector('#rows').innerHTML=list.map(c=>`<tr><td>${c.id}</td><td>${c.name||''}</td><td>${c.attr||''}</td><td>${(c.type||'').replace(/\+/g,' + ')}</td><td class="n">${c.fires}</td><td><span class="chip ${c.fires?'on':'off'}">${c.fires?'已觸發':'未觸發'}</span></td><td>${c.forced==='pass'?'<span class=chip on>通過</span>':c.forced==='script'?'<span class=chip on>可執行</span>':c.forced==='setup'?'<span class=chip>待盤面</span>':c.forced==='none'?'<span class=chip>無效果</span>':c.forced==='fail'?'<span class=chip off>失敗</span>':'—'}</td></tr>`).join('');
+  document.querySelector('#rows').innerHTML=list.map(c=>`<tr><td>${c.id}</td><td>${c.name||''}</td><td>${c.attr||''}</td><td>${(c.type||'').replace(/\+/g,' + ')}</td><td class="n">${c.fires}</td><td><span class="chip ${c.fires?'on':'off'}">${c.fires?'已觸發':'未觸發'}</span></td><td>${c.asserted?'<span class="chip on">通過</span>':'—'}</td><td>${c.forced==='pass'?'<span class=chip on>通過</span>':c.forced==='script'?'<span class=chip on>可執行</span>':c.forced==='setup'?'<span class=chip>待盤面</span>':c.forced==='none'?'<span class=chip>無效果</span>':c.forced==='fail'?'<span class=chip off>失敗</span>':'—'}</td></tr>`).join('');
   document.querySelector('#sub').textContent=`${DATA.games} 局隨機牌組實戰 · ${DATA.scriptOk} 張 script 全部可執行、${DATA.forcedPass} 張強制盤面實證 · ${DATA.at.slice(0,16).replace('T',' ')} · 0 錯誤 · 「還沒接上」${DATA.skip} 次`;
 }
 async function boot(){
@@ -71,6 +73,7 @@ async function boot(){
   document.querySelector('#s-total').textContent=DATA.cards.length;
   document.querySelector('#s-fired').textContent=DATA.cards.filter(c=>c.fires>0).length;
   document.querySelector('#s-never').textContent=DATA.cards.filter(c=>c.fires===0).length;
+  document.querySelector('#s-assert').textContent=DATA.asserted||0;
   document.querySelector('#s-exec').textContent=DATA.total;
   const attrs=[...new Set(DATA.cards.map(c=>c.attr).filter(Boolean))].sort();
   document.querySelector('#attr').innerHTML='<option value="">全部顏色</option>'+attrs.map(x=>`<option>${x}</option>`).join('');
