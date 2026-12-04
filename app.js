@@ -2247,6 +2247,7 @@ const SHA256_K = [
 ];
 
 function randomSeedHex() {
+  if (globalThis.__DEMO_SEED__) { const v = globalThis.__DEMO_SEED__; globalThis.__DEMO_SEED__ = null; return v; }
   const bytes = new Uint8Array(16);
   if (typeof crypto !== "undefined" && crypto.getRandomValues) crypto.getRandomValues(bytes);
   else for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
@@ -7907,6 +7908,53 @@ function orderMarkup() {
   return `<div class="duel-cover order-stage"><div class="order-mat"><div class="order-hands top"><span class="ohand-tag">${escapeHtml(playerName(1))}</span>${orderBacks(5)}</div><div class="order-center"><p class="order-heading">${escapeHtml(dt("orderTitle"))}</p><p>${escapeHtml(hint)}</p><div class="order-row">${buttons}</div></div><div class="order-hands bottom"><span class="ohand-tag">${escapeHtml(playerName(0))}</span>${orderBacks(6)}</div></div></div>`;
 }
 
+
+function demoFindButton(texts) {
+  const list = [...document.querySelectorAll("button")].filter((b) => b.offsetParent);
+  for (const t of texts) {
+    const hit = list.find((b) => !b.disabled && b.textContent.replace(/\s+/g, "").includes(t));
+    if (hit) return hit;
+  }
+  return null;
+}
+function demoTick() {
+  if (!duel || !duel.demo) { clearInterval(duelDemoTimer); return; }
+  let cap = document.getElementById("demo-cap");
+  if (!cap) { cap = document.createElement("div"); cap.id = "demo-cap"; cap.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:200;background:rgba(11,12,20,.94);border:1px solid rgba(137,180,250,.4);border-radius:12px;padding:10px 18px;font:600 15px/1.5 system-ui,sans-serif;color:#e6e9f5;box-shadow:0 12px 30px rgba(0,0,0,.5);max-width:80vw;text-align:center"; document.body.appendChild(cap); }
+  const tips = { order: "先猜拳決定先後攻（電腦同時出拳）", mulligan: "起手 6 張，可換牌；先手先調整", handoff: "換手", action: "行動階段：蓋放 1 張 → 號召（最多 3 次）→ 結束行動", battle: "戰鬥階段：調整位置 → 先鋒 → 側翼 → 後衛", counter: "應對階段：雙方輪流召喚 COUNTER／起動／不動作", discard: "回合結束：手牌棄到 9 張" };
+  cap.textContent = duel.phase === "over" ? "示範完成" : ("示範：" + (tips[duel.phase] || ""));
+  if (duel.phase === "over") { duel.demo = false; clearInterval(duelDemoTimer); document.title = "DEMO-DONE"; return; }
+  if (duel.phase === "order") {
+    const pick = document.querySelector("[data-order-pick]");
+    if (pick) { pick.click(); return; }
+    const seat = document.querySelector("[data-order-seat]");
+    if (seat) { seat.click(); return; }
+    const ready = document.querySelector("[data-order-ready]");
+    if (ready) { ready.click(); return; }
+    const again = document.querySelector("[data-order-again]");
+    if (again) { again.click(); return; }
+  }
+  if (duel.pending && duel.pending.type === "effect") {
+    const fx = [...document.querySelectorAll("[data-duel-fx]")].find((b) => !/不發動|略過/.test(b.textContent)) || document.querySelector("[data-duel-fx]");
+    if (fx) { fx.click(); return; }
+  }
+  const b = demoFindButton(["不調整", "準備好了", "完成調整", "基地部署", "開始攻擊", "應對完成", "結束行動", "開始對戰", "繼續"]);
+  if (b) { b.click(); return; }
+  const hand = [...document.querySelectorAll("[data-duel-hand]")].find((x) => x.offsetParent);
+  if (hand) { hand.click(); }
+}
+let duelDemoTimer = null;
+function startDemoDuel() {
+  globalThis.__DEMO_SEED__ = (globalThis.__DEMO_SEED__ || "");
+  const rb = { ids: ["BP01-011","BP01-021","BP01-023","BP01-030","BP01-039","BP01-041","BP01-048","BP01-052","BP01-059","BP01-077","SP01-025","SP01-030","SP01-077","SP01-007","EB01-014","BP01-085","BP01-099","BP01-104"], rush: ["BP01-121","BP01-122","BP01-123"], name: "紅藍 · 示範" };
+  const sp = { ids: ["SP01-002","SP01-006","SP01-009","SP01-011","SP01-019","SP01-022","SP01-024","SP01-025","SP01-026","SP01-027","SP01-028","SP01-030","SP01-037","SP01-041","SP01-061","SP01-068","SP01-071","SP01-077"], rush: ["BP01-121","BP01-122","BP01-123"], name: "Spidy · 示範" };
+  startDuel(null, "bot", false, { player: rb, cpu: sp });
+  screen = "duel"; applyScreen(); renderDuel();
+  duel.demo = true;
+  clearInterval(duelDemoTimer);
+  duelDemoTimer = setInterval(demoTick, 900);
+}
+
 function startBotReplay(items) {
   const keep = items.filter((line) => /發動|效果|抽|捨棄|攻擊|撤退|召喚|蓋放|破綻|勝|敗/.test(line)).slice(0, 12);
   if (!duel || !keep.length) return;
@@ -11522,6 +11570,7 @@ async function init() {
   applyScreen();
 }
 
+if (new URLSearchParams(location.search).get('demo') === '1') setTimeout(() => { try { startDemoDuel(); } catch (e) { document.title = 'DEMO-ERR'; } }, 1200);
 init().catch((err) => {
   $("card-list").innerHTML = `<p class="on-page-note is-error text-sm p-4">${escapeHtml(t("alert.loadFail", { message: err.message }))}</p>`;
 });
