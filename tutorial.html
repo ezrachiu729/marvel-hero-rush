@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>30 秒看懂對戰 · Marvel Hero Rush</title>
+<style>
+:root{--bg:#11111b;--panel:#181825;--line:#313244;--text:#cdd6f4;--sub:#a6adc8;--blue:#89b4fa;--green:#a6e3a1;--red:#f38ba8;--yellow:#f9e2af}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans TC","Segoe UI",system-ui,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:1.35rem;margin:0 0 4px}.sub{color:var(--sub);font-size:.86rem;margin:0 0 14px}
+.stage{position:relative;background:radial-gradient(circle at 50% 30%,#2a1a1f,#120b0d 60%);border:1px solid var(--line);border-radius:16px;height:520px;overflow:hidden}
+.board{position:absolute;inset:70px 40px 70px}
+.row{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:10px}
+.slot{width:76px;height:106px;border:1px dashed #5a4a4a;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#7a6a6a;font-size:.62rem}
+.slot.filled{border-style:solid;border-color:var(--blue);background:#1a2233}
+.card{position:absolute;width:76px;height:106px;border-radius:8px;overflow:hidden;box-shadow:0 8px 18px rgba(0,0,0,.5);transition:all .7s cubic-bezier(.2,.8,.2,1);background:#000}
+.card img{width:100%;height:100%;object-fit:cover}
+.card.hand{width:60px;height:84px}
+.handrow{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);display:flex;gap:6px}
+.cap{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:rgba(17,17,27,.92);border:1px solid var(--line);border-radius:12px;padding:10px 16px;font-size:.95rem;white-space:nowrap}
+.badge{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(137,180,250,.14);border:1px solid rgba(137,180,250,.4);color:#dbe4ff;border-radius:999px;padding:4px 12px;font-size:.75rem}
+.time{position:absolute;top:12px;right:14px;font-size:.75rem;color:var(--sub)}
+.controls{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+button{background:#1e2030;color:var(--text);border:1px solid var(--line);border-radius:999px;padding:9px 16px;font:inherit;cursor:pointer}
+button.primary{background:var(--blue);color:#11111b;border-color:var(--blue);font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+.pop{position:absolute;font-weight:800;font-size:1.1rem;color:var(--red);opacity:0;transition:all .5s}
+.pop.show{opacity:1;transform:translateY(-18px)}
+.ok{color:var(--green)}
+@media(max-width:640px){.stage{height:440px}.board{inset:56px 10px 56px}.slot,.card{width:56px;height:78px}.card.hand{width:46px;height:64px}.cap{white-space:normal;width:calc(100% - 40px);text-align:center;font-size:.82rem}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>30 秒看懂對戰</h1>
+  <p class="sub">用一段模擬對局，帶你走一次：蓋放 → 號召 → 攻擊 → 破綻。按「播放」開始，可隨時重播。</p>
+  <div class="stage" id="stage">
+    <div class="badge" id="badge">教學示範</div>
+    <div class="time" id="stepno">1 / 6</div>
+    <div class="board">
+      <div class="row" id="foe-base" style="top:0"></div>
+      <div class="row" id="foe-battle" style="top:120px"></div>
+      <div class="row" id="my-battle" style="top:250px"></div>
+      <div class="row" id="my-base" style="top:370px"></div>
+      <div class="handrow" id="hand"></div>
+      <div class="pop" id="pop" style="right:12%;top:150px">-1000</div>
+    </div>
+    <div class="cap" id="cap">按「播放」開始示範</div>
+  </div>
+  <div class="controls">
+    <button class="primary" id="play">▶ 播放</button>
+    <button id="replay">↺ 重播</button>
+    <a href="index.html"><button type="button">返回遊戲</button></a>
+    <span id="hint" style="color:var(--sub);font-size:.8rem;align-self:center">約 30 秒</span>
+  </div>
+</div>
+<script>
+const HAND = ["SP01-007","BP01-011","EB01-014","SP01-030","BP01-002"];
+const FOE = ["BP01-001","BP01-002","BP01-003"];
+const cap = (t) => { document.querySelector("#cap").textContent = t; };
+const stepno = (n) => { document.querySelector("#stepno").textContent = n + " / 6"; };
+const clear = () => { document.querySelectorAll(".board .row").forEach((r) => (r.innerHTML = "")); document.querySelector("#hand").innerHTML = ""; document.querySelectorAll(".card").forEach((c) => c.remove()); };
+const slot = (host, label, text) => { const d = document.createElement("div"); d.className = "slot" + (text ? " filled" : ""); d.textContent = text || label; host.appendChild(d); return d; };
+const cardAt = (x, y, id, cls) => { const d = document.createElement("div"); d.className = "card " + (cls || ""); d.style.left = x + "px"; d.style.top = y + "px"; d.innerHTML = `<img src="images/thumb/${id}.webp" alt="${id}" onerror="this.remove()">`; d.dataset.id = id; document.querySelector(".board").appendChild(d); return d; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let running = false;
+async function scene(n) {
+  const m = document.querySelector("#pop"); m.classList.remove("show");
+  if (n === 1) { stepno(1); cap("① 開局：猜拳決定誰先手，贏家可選先攻或後攻"); }
+  if (n === 2) { stepno(2); cap("② 蓋放：每回合可把 1 張手牌蓋到基地（明牌，可稍後用）"); }
+  if (n === 3) { stepno(3); cap("③ 號召：把 Lv1–3 的手牌直接放進戰區；Lv4 以上要先撤退角色"); }
+  if (n === 4) { stepno(4); cap("④ 攻擊：先打先鋒、再側翼、最後後衛；贏了就把對手角色送進撤退區"); }
+  if (n === 5) { stepno(5); cap("⑤ 破綻：對手戰區有空位就可以打空位，推進時間線"); }
+  if (n === 6) { stepno(6); cap("⑥ 勝利：先把 9 張衝擊卡放上時間線，或讓對手牌庫耗盡就贏"); }
+}
+async function play() {
+  if (running) return; running = true; document.querySelector("#play").disabled = true;
+  clear();
+  FOE.forEach((id, i) => { const c = cardAt(0, 0, id, "hand"); c.style.left = 80 + i * 90 + "px"; c.style.top = "10px"; });
+  HAND.forEach((id, i) => { const c = cardAt(0, 0, id, "hand"); c.style.left = 110 + i * 70 + "px"; c.style.top = "470px"; });
+  await sleep(700);
+  await scene(1); await sleep(1200);
+  await scene(2);
+  const base = document.querySelector("#my-base"); slot(base, "BASE", ""); slot(base, "BASE", ""); slot(base, "BASE", ""); slot(base, "BASE", "");
+  const moved = document.querySelector('.card[data-id="SP01-007"]');
+  if (moved) { moved.classList.remove("hand"); moved.style.width = "62px"; moved.style.height = "86px"; moved.style.left = "300px"; moved.style.top = "400px"; }
+  await sleep(1400);
+  await scene(3);
+  const summoned = document.querySelector('.card[data-id="BP01-011"]');
+  if (summoned) { summoned.classList.remove("hand"); summoned.style.left = "300px"; summoned.style.top = "272px"; summoned.style.width = "70px"; summoned.style.height = "98px"; }
+  const myBattle = document.querySelector("#my-battle"); slot(myBattle, "FRONT", "FRONT");
+  await sleep(1400);
+  await scene(4);
+  const foeBattle = document.querySelector("#foe-battle"); slot(foeBattle, "WING", "WING");
+  const foeCard = cardAt(0, 0, "BP01-001", "hand"); foeCard.style.left = "300px"; foeCard.style.top = "140px"; foeCard.style.width = "70px"; foeCard.style.height = "98px";
+  await sleep(900);
+  const z = document.querySelector("#pop"); z.style.left = "300px"; z.style.top = "150px"; z.classList.add("show");
+  await sleep(1200);
+  await scene(5);
+  slot(document.querySelector("#foe-battle"), "EMPTY", "空位");
+  await sleep(1300);
+  await scene(6);
+  const tl = document.createElement("div"); tl.style.cssText = "position:absolute;left:50%;top:8px;transform:translateX(-50%);color:#a6e3a1;font-weight:800"; tl.textContent = "時間線 9 / 9 ✓"; document.querySelector(".board").appendChild(tl);
+  await sleep(1600);
+  cap("就是這樣！想試試看嗎？按「帶我打一局」有逐步提示 👉");
+  document.querySelector("#play").disabled = false; running = false;
+}
+document.querySelector("#play").onclick = play;
+document.querySelector("#replay").onclick = () => { document.querySelector("#play").disabled = false; running = false; clear(); play(); };
+</script>
+</body>
+</html>
