@@ -8996,14 +8996,20 @@ function handMarkup(player, mode) {
   const mid = (player.hand.length - 1) / 2;
   const grew = player.hand.length > Number(duel.__handLen ?? player.hand.length);
   duel.__handLen = player.hand.length;
-  return `<div class="hand-fan${grew ? " is-dealt" : ""}">${player.hand.map((id, index) => {
+  const sorted = player.hand.map((id, index) => ({ id, index })).sort((a, b) => {
+    const la = handLevel(a.id) || 0;
+    const lb = handLevel(b.id) || 0;
+    if (la !== lb) return la - lb;
+    return (cardPower(cardById.get(b.id)) || 0) - (cardPower(cardById.get(a.id)) || 0);
+  });
+  return `<div class="hand-fan${grew ? " is-dealt" : ""}">${sorted.map(({ id, index }, pos) => {
     const selected = duel.pending?.hand === index || (duel.phase === "mulligan" && duel.mulliganPick.includes(index));
     const callHint = mode === "play" && (canCallToBattle(id) || counterCallHint(id)) ? " is-call" : "";
     const actiHint = mode === "play" && actiLit({ hand: index }) ? " is-acti" : "";
     const play = mode === "play"
       ? (duel.phase === "mulligan" ? ` data-duel-mulligan="${index}"` : ` data-duel-hand="${index}"`)
       : "";
-    return `<button type="button" class="duel-card${selected ? " is-pick" : ""}${callHint}${actiHint}" style="--tilt:${(index - mid) * 4}deg"${play} data-duel-look="${escapeHtml(id)}">${duelThumb(id, false, true)}</button>`;
+    return `<button type="button" class="duel-card${selected ? " is-pick" : ""}${callHint}${actiHint}" style="--tilt:${(pos - mid) * 4}deg"${play} data-duel-look="${escapeHtml(id)}">${duelThumb(id, false, true)}</button>`;
   }).join("")}</div>`;
 }
 
