@@ -8994,7 +8994,9 @@ function handMarkup(player, mode) {
     return `<div class="hand-fan is-back">${backs}<span class="hand-count">${player.hand.length}</span></div>`;
   }
   const mid = (player.hand.length - 1) / 2;
-  return `<div class="hand-fan">${player.hand.map((id, index) => {
+  const grew = player.hand.length > Number(duel.__handLen ?? player.hand.length);
+  duel.__handLen = player.hand.length;
+  return `<div class="hand-fan${grew ? " is-dealt" : ""}">${player.hand.map((id, index) => {
     const selected = duel.pending?.hand === index || (duel.phase === "mulligan" && duel.mulliganPick.includes(index));
     const callHint = mode === "play" && (canCallToBattle(id) || counterCallHint(id)) ? " is-call" : "";
     const actiHint = mode === "play" && actiLit({ hand: index }) ? " is-acti" : "";
