@@ -2284,3 +2284,12 @@ body.has-guide-callout .duel-guide {
     max-height: 58vh;
   }
 }
+
+.landing-focus{margin:14px 0 0}
+.focus-card{display:flex;gap:12px;align-items:center;width:100%;padding:10px 14px;border:1px solid rgba(137,180,250,.35);border-radius:14px;background:rgba(137,180,250,.08);color:#cdd6f4;cursor:pointer;text-align:left}
+.focus-card img{width:46px;height:64px;object-fit:cover;border-radius:6px}
+.focus-body{display:flex;flex-direction:column;gap:2px;min-width:0}
+.focus-body b{font-size:.68rem;letter-spacing:.12em;color:#89b4fa}
+.focus-body strong{font-size:.98rem}
+.focus-body em{font-style:normal;font-size:.78rem;color:#a6adc8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.focus-card:hover{background:rgba(137,180,250,.16)}

@@ -652,6 +652,21 @@ function addOwnedShown() {
 let catalogLimit = 60;
 let catalogSig = "";
 
+function renderLandingFocus() {
+  const host = document.getElementById("landing-focus");
+  if (!host || !cards.length) return;
+  const day = new Date().toISOString().slice(0, 10);
+  let h = 0;
+  for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) % 100000;
+  const pool = cards.filter((c) => c.effect_type && c.effect_type !== "");
+  const card = pool[h % pool.length] || cards[0];
+  host.hidden = false;
+  host.innerHTML = `<button type="button" class="focus-card" data-focus-card="${escapeHtml(card.id)}">
+    <img src="${thumbSrc(card.image)}" alt="" loading="lazy" decoding="async">
+    <span class="focus-body"><b>今日焦點</b><strong>${escapeHtml(card.name_zh || card.name || "")}</strong>
+    <em>${escapeHtml((card.effect_zh || card.effect || "").slice(0, 46))}…</em></span></button>`;
+  host.querySelector(".focus-card").onclick = () => openPreview(card.id);
+}
 function renderCatalog() {
   document.querySelectorAll(".chip[data-own-view]").forEach((btn) => {
     btn.classList.toggle("is-on", btn.dataset.ownView === ownView);
@@ -7589,6 +7604,10 @@ function makeDuelPlayer(name, ids, impact) {
 function duelLog(text) {
   duel.log.unshift(text);
   duel.log = duel.log.slice(0, 24);
+  if (text === dt("fxNone") && typeof flashNote === "function" && Date.now() - (window.__lastFxNote || 0) > 1500) {
+    window.__lastFxNote = Date.now();
+    flashNote(text);
+  }
 }
 
 function startDuel(source, mode, guide, packs, seedOverride) {
@@ -11427,6 +11446,7 @@ async function init() {
   if (!response.ok) throw new Error(t("alert.loadCards"));
   cards = await response.json();
   cardById = new Map(cards.map((c) => [c.id, c]));
+  renderLandingFocus();
 
   learnTraits();
   fillCheckboxes($("filter-series"), [...new Set(cards.map((c) => c.series).filter(Boolean))].sort());
