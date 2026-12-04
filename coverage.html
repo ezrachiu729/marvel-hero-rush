@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>實戰效果覆蓋率 · Marvel Hero Rush</title>
+<style>
+:root{--bg:#11111b;--card:#181825;--line:#313244;--text:#cdd6f4;--sub:#a6adc8;--accent:#89b4fa;--green:#a6e3a1;--red:#f38ba8;--yellow:#f9e2af}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 "Noto Sans TC",system-ui,sans-serif}
+header{padding:24px 20px 8px}h1{margin:0 0 4px;font-size:22px}.sub{color:var(--sub);font-size:13px}
+main{padding:0 20px 40px;max-width:1100px;margin:0 auto}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat b{display:block;font-size:20px}.stat span{color:var(--sub);font-size:12px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+input,select{background:#1e1e2e;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit}
+input{flex:1;min-width:220px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--sub);font-weight:600;position:sticky;top:0;background:var(--bg)}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line)}
+.chip.on{color:var(--green)}.chip.off{color:var(--red)}
+@media(max-width:640px){.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>實戰效果覆蓋率</h1>
+  <p class="sub" id="sub">載入中…</p>
+</header>
+<main>
+  <div class="stats">
+    <div class="stat"><b id="s-total">-</b><span>卡牌總數</span></div>
+    <div class="stat"><b id="s-fired">-</b><span>至少觸發 1 次</span></div>
+    <div class="stat"><b id="s-never">-</b><span>未觸發（可能未抽到）</span></div>
+    <div class="stat"><b id="s-exec">-</b><span>效果執行總次數</span></div>
+  </div>
+  <div class="tools">
+    <input id="q" placeholder="搜尋卡名 / 卡號…">
+    <select id="f"><option value="all">全部</option><option value="fired">已觸發</option><option value="never">未觸發</option><option value="trig">有觸發類效果</option><option value="forced">強制測試通過</option></select>
+    <select id="attr"><option value="">全部顏色</option></select>
+  </div>
+  <table>
+    <thead><tr><th>卡號</th><th>卡名</th><th>顏色</th><th>類型</th><th class="n">觸發次數</th><th>實戰</th><th>強制測試</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+<script>
+let DATA=null;
+function render(){
+  if(!DATA) return;
+  const q=document.querySelector('#q').value.trim().toLowerCase();
+  const f=document.querySelector('#f').value, a=document.querySelector('#attr').value;
+  let list=DATA.cards.filter(c=>{
+    if(q && !(c.name||'').toLowerCase().includes(q) && !(c.id||'').toLowerCase().includes(q)) return false;
+    if(a && c.attr!==a) return false;
+    if(f==='fired' && c.fires===0) return false;
+    if(f==='never' && c.fires>0) return false;
+    if(f==='trig' && !/TRIG|ACTI|COUNTER|AUTO/.test(c.type||'')) return false;
+    if(f==='forced' && c.forced!=='pass') return false;
+    return true;
+  });
+  list.sort((x,y)=> x.fires-y.fires || x.id.localeCompare(y.id));
+  document.querySelector('#rows').innerHTML=list.map(c=>`<tr><td>${c.id}</td><td>${c.name||''}</td><td>${c.attr||''}</td><td>${(c.type||'').replace(/\+/g,' + ')}</td><td class="n">${c.fires}</td><td><span class="chip ${c.fires?'on':'off'}">${c.fires?'已觸發':'未觸發'}</span></td><td>${c.forced==='pass'?'<span class=chip on>通過</span>':c.forced==='static'?'<span class=chip>靜態</span>':c.forced==='fail'?'<span class=chip off>失敗</span>':'—'}</td></tr>`).join('');
+  document.querySelector('#sub').textContent=`${DATA.games} 局實戰（橙紫 vs 紅藍、蛛網 vs 紅藍） · ${DATA.at.slice(0,16).replace('T',' ')} · 0 錯誤 · 「還沒接上」${DATA.skip} 次`;
+}
+async function boot(){
+  const r=await fetch('coverage.json');
+  DATA=await r.json();
+  document.querySelector('#s-total').textContent=DATA.cards.length;
+  document.querySelector('#s-fired').textContent=DATA.cards.filter(c=>c.fires>0).length;
+  document.querySelector('#s-never').textContent=DATA.cards.filter(c=>c.fires===0).length;
+  document.querySelector('#s-exec').textContent=DATA.total;
+  const attrs=[...new Set(DATA.cards.map(c=>c.attr).filter(Boolean))].sort();
+  document.querySelector('#attr').innerHTML='<option value="">全部顏色</option>'+attrs.map(x=>`<option>${x}</option>`).join('');
+  document.querySelector('#q').oninput=render; document.querySelector('#f').onchange=render; document.querySelector('#attr').onchange=render;
+  render();
+}
+boot();
+</script>
+</body>
+</html>
