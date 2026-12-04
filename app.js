@@ -7869,6 +7869,11 @@ function orderSpinMarkup(method) {
   return `<span class="order-anim" aria-hidden="true">${faces.map((face, index) => `<span class="order-anim-face" style="animation-delay:${(index * 0.34).toFixed(2)}s">${face}</span>`).join("")}</span>`;
 }
 
+
+function orderBacks(n) {
+  return Array.from({ length: n }, () => '<span class="ohand"></span>').join("");
+}
+
 function orderMarkup() {
   if (duel.phase !== "order" || !duel.order) return "";
   const order = duel.order;
@@ -7899,7 +7904,7 @@ function orderMarkup() {
   const hint = dt("orderPickRps", { name: playerName(order.seat) });
   let lastRps = ""; try { lastRps = localStorage.getItem("mhr_rps_last") || ""; } catch (e) {}
   const buttons = ["rock", "scissors", "paper"].map((id) => `<button type="button" class="primary-btn${id === lastRps ? " is-last" : ""}" data-order-pick="${id}">${escapeHtml(dt(id === "rock" ? "orderRock" : id === "scissors" ? "orderScissors" : "orderPaper"))}</button>`).join("");
-  return `<div class="duel-cover"><p class="order-heading">${escapeHtml(dt("orderTitle"))}</p><p>${escapeHtml(hint)}</p><div class="order-row">${buttons}</div></div>`;
+  return `<div class="duel-cover order-stage"><div class="order-mat"><div class="order-hands top"><span class="ohand-tag">${escapeHtml(playerName(1))}</span>${orderBacks(5)}</div><div class="order-center"><p class="order-heading">${escapeHtml(dt("orderTitle"))}</p><p>${escapeHtml(hint)}</p><div class="order-row">${buttons}</div></div><div class="order-hands bottom"><span class="ohand-tag">${escapeHtml(playerName(0))}</span>${orderBacks(6)}</div></div></div>`;
 }
 
 function startBotReplay(items) {
