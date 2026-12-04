@@ -7938,19 +7938,24 @@ function demoTick() {
     const fx = [...document.querySelectorAll("[data-duel-fx]")].find((b) => !/不發動|略過/.test(b.textContent)) || document.querySelector("[data-duel-fx]");
     if (fx) { fx.click(); return; }
   }
-  const handEl = () => [...document.querySelectorAll("[data-duel-hand]")].find((x) => x.offsetParent);
+  const handEls = () => [...document.querySelectorAll("[data-duel-hand]")].filter((x) => x.offsetParent);
+  const lvOf = (el) => { const i = Number(el.dataset.duelHand); const c = cardById.get(me().hand[i]); return c ? Number(c.level) || 9 : 9; };
   if (duel.phase === "action") {
-    if (duel.pending) { const h = handEl(); if (h) { h.click(); return; } }
+    if (duel.pending) { const h = handEls()[0]; if (h) { h.click(); return; } }
     if (!duel.deployed) { const dep = demoFindButton(["基地部署"]); if (dep) { dep.click(); return; } }
-    if (duel.calls < callLimit()) { const h = handEl(); if (h) { h.click(); return; } }
+    const cheap = handEls().filter((el) => lvOf(el) <= 3);
+    if (duel.calls < callLimit() && cheap.length) { cheap[0].click(); return; }
     const end = demoFindButton(["結束行動"]); if (end) { end.click(); return; }
   }
   if (duel.phase === "battle") {
-    if (duel.pending && duel.pending.type === "battle") { const t = document.querySelector("[data-duel-target]") || handEl(); if (t) { t.click(); return; } }
-    const atk = document.querySelector("[data-duel-action=\"battle\"]");
-    if (atk && !duel.battleQueue) { atk.click(); return; }
-    const t2 = document.querySelector("[data-duel-target]");
-    if (t2) { t2.click(); return; }
+    if (duel.pending) { const t = document.querySelector("[data-duel-target]"); if (t) { t.click(); return; } }
+    const start = [...document.querySelectorAll("[data-duel-action]")].find((b) => b.dataset.duelAction === "battle" && b.offsetParent);
+    if (start) { start.click(); return; }
+    const t = [...document.querySelectorAll("[data-duel-target]")].find((b) => b.offsetParent);
+    if (t) { t.click(); return; }
+  }
+  if (duel.phase === "counter") {
+    const done = demoFindButton(["應對完成"]); if (done) { done.click(); return; }
   }
   const b = demoFindButton(["不調整", "準備好了", "完成調整", "基地部署", "開始攻擊", "應對完成", "結束行動", "開始對戰", "繼續"]);
   if (b) { b.click(); return; }
