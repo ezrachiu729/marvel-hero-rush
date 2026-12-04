@@ -1,113 +1,84 @@
-<!doctype html>
-<html lang="zh-Hant">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>30 秒看懂對戰 · Marvel Hero Rush</title>
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>實戰示範 · 紅藍 vs Spidy</title>
 <style>
-:root{--bg:#11111b;--panel:#181825;--line:#313244;--text:#cdd6f4;--sub:#a6adc8;--blue:#89b4fa;--green:#a6e3a1;--red:#f38ba8;--yellow:#f9e2af}
+:root{--bg:#0e0f16;--panel:#171826;--line:#2c2e44;--text:#e7eaf6;--sub:#a3a9c2;--blue:#89b4fa;--yellow:#f9e2af;--red:#f38ba8;--green:#a6e3a1}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans TC","Segoe UI",system-ui,sans-serif}
-.wrap{max-width:980px;margin:0 auto;padding:18px 16px 40px}
-h1{font-size:1.35rem;margin:0 0 4px}.sub{color:var(--sub);font-size:.86rem;margin:0 0 14px}
-.stage{position:relative;background:radial-gradient(circle at 50% 30%,#2a1a1f,#120b0d 60%);border:1px solid var(--line);border-radius:16px;height:520px;overflow:hidden}
-.board{position:absolute;inset:70px 40px 70px}
-.row{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:10px}
-.slot{width:76px;height:106px;border:1px dashed #5a4a4a;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#7a6a6a;font-size:.62rem}
-.slot.filled{border-style:solid;border-color:var(--blue);background:#1a2233}
-.card{position:absolute;width:76px;height:106px;border-radius:8px;overflow:hidden;box-shadow:0 8px 18px rgba(0,0,0,.5);transition:all .7s cubic-bezier(.2,.8,.2,1);background:#000}
+.wrap{max-width:1060px;margin:0 auto;padding:14px 16px 24px}
+h1{font-size:1.22rem;margin:0}.meta{color:var(--sub);font-size:.8rem;margin:4px 0 10px}
+.stage{position:relative;border:1px solid var(--line);border-radius:16px;background:radial-gradient(circle at 50% 18%,#2c1d26,#120d11 60%);padding:10px 12px 82px;min-height:440px}
+.side{display:grid;grid-template-columns:64px 1fr 74px;gap:8px;align-items:center;margin:4px 0}
+.zone{border:1px dashed #5b464c;border-radius:10px;min-height:86px;display:flex;gap:6px;align-items:center;justify-content:center;position:relative;transition:.25s}
+.zone small{position:absolute;top:-8px;left:8px;font-size:.6rem;color:#b9a4a9;background:#150e12;padding:0 6px;border-radius:6px}
+.zone.hl{border-color:var(--yellow);box-shadow:0 0 0 2px rgba(249,226,175,.3),0 0 18px rgba(249,226,175,.16)}
+.slot{width:52px;height:74px;border:1px solid #4a3a40;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.55rem;color:#8c787e}
+.pile{width:46px;height:66px;border-radius:8px;border:1px solid #6b4a52;background:repeating-linear-gradient(45deg,#7a2c3a,#7a2c3a 6px,#5e1f2c 6px,#5e1f2c 12px)}
+.col{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.58rem;color:var(--sub)}
+.card{position:absolute;width:52px;height:74px;border-radius:8px;overflow:hidden;border:1px solid rgba(137,180,250,.55);box-shadow:0 8px 18px rgba(0,0,0,.5);transition:all .7s cubic-bezier(.2,.8,.2,1);z-index:5;background:#000}
 .card img{width:100%;height:100%;object-fit:cover}
-.card.hand{width:60px;height:84px}
-.handrow{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);display:flex;gap:6px}
-.cap{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:rgba(17,17,27,.92);border:1px solid var(--line);border-radius:12px;padding:10px 16px;font-size:.95rem;white-space:nowrap}
-.badge{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(137,180,250,.14);border:1px solid rgba(137,180,250,.4);color:#dbe4ff;border-radius:999px;padding:4px 12px;font-size:.75rem}
-.time{position:absolute;top:12px;right:14px;font-size:.75rem;color:var(--sub)}
-.controls{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
-button{background:#1e2030;color:var(--text);border:1px solid var(--line);border-radius:999px;padding:9px 16px;font:inherit;cursor:pointer}
-button.primary{background:var(--blue);color:#11111b;border-color:var(--blue);font-weight:700}
-button:disabled{opacity:.45;cursor:default}
-.pop{position:absolute;font-weight:800;font-size:1.1rem;color:var(--red);opacity:0;transition:all .5s}
-.pop.show{opacity:1;transform:translateY(-18px)}
-.ok{color:var(--green)}
-@media(max-width:640px){.stage{height:440px}.board{inset:56px 10px 56px}.slot,.card{width:56px;height:78px}.card.hand{width:46px;height:64px}.cap{white-space:normal;width:calc(100% - 40px);text-align:center;font-size:.82rem}}
-</style>
-</head>
-<body>
-<div class="wrap">
-  <h1>30 秒看懂對戰</h1>
-  <p class="sub">用一段模擬對局，帶你走一次：蓋放 → 號召 → 攻擊 → 破綻。按「播放」開始，可隨時重播。</p>
-  <div class="stage" id="stage">
-    <div class="badge" id="badge">教學示範</div>
-    <div class="time" id="stepno">1 / 6</div>
-    <div class="board">
-      <div class="row" id="foe-base" style="top:0"></div>
-      <div class="row" id="foe-battle" style="top:120px"></div>
-      <div class="row" id="my-battle" style="top:250px"></div>
-      <div class="row" id="my-base" style="top:370px"></div>
-      <div class="handrow" id="hand"></div>
-      <div class="pop" id="pop" style="right:12%;top:150px">-1000</div>
-    </div>
-    <div class="cap" id="cap">按「播放」開始示範</div>
-  </div>
-  <div class="controls">
-    <button class="primary" id="play">▶ 播放</button>
-    <button id="replay">↺ 重播</button>
-    <a href="index.html"><button type="button">返回遊戲</button></a>
-    <span id="hint" style="color:var(--sub);font-size:.8rem;align-self:center">約 30 秒</span>
-  </div>
+.cap{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:11px 13px;background:rgba(23,24,38,.96);min-height:92px}
+.cap b{color:var(--yellow)}.cap .pg{color:var(--blue);font-size:.76rem;margin-left:6px}
+.cap p{margin:6px 0 0;font-size:.88rem;color:#cfd5ea;line-height:1.55}
+.bar{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+button{background:#1d2030;color:var(--text);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font:inherit;cursor:pointer}
+button.p{background:var(--blue);color:#0f1118;border-color:var(--blue);font-weight:800}
+.dots{margin-left:auto;display:flex;gap:5px}.dot{width:8px;height:8px;border-radius:50%;background:#343650}.dot.on{background:var(--blue)}
+@media(max-width:640px){.slot,.card{width:40px;height:57px}.zone{min-height:66px}.side{grid-template-columns:52px 1fr 58px}}
+</style></head><body><div class="wrap">
+<h1>實戰示範：紅藍 vs Spidy（Spidy 先手）</h1>
+<p class="meta">用一副真實對局的流程逐步示範，字幕跟規則書頁碼。按「播放」自動播，或按「下一步」自己看。</p>
+<div class="stage" id="stage">
+  <div class="side"><div class="col"><div class="pile"></div>牌庫</div>
+    <div class="zone" data-z="fb"><small>對手戰區</small><div class="slot">FRONT</div><div class="slot">WING</div><div class="slot">WING</div><div class="slot">BACK</div></div>
+    <div class="col"><div class="pile" style="background:#8a5a2a"></div>衝擊</div></div>
+  <div class="side"><div></div>
+    <div class="zone" data-z="fbase" style="min-height:52px"><small>對手基地（6）</small><div class="slot">BASE</div><div class="slot">BASE</div><div class="slot">BASE</div><div class="slot">BASE</div><div class="slot">BASE</div></div><div></div></div>
+  <div class="side"><div></div>
+    <div class="zone" data-z="mbase" style="min-height:52px"><small>我方基地（6）</small><div class="slot">BASE</div><div class="slot">BASE</div><div class="slot">BASE</div><div class="slot">BASE</div><div class="slot">BASE</div></div><div></div></div>
+  <div class="side"><div class="col"><div class="pile" style="background:#8a5a2a"></div>衝擊</div>
+    <div class="zone" data-z="mb"><small>我方戰區</small><div class="slot">FRONT</div><div class="slot">WING</div><div class="slot">WING</div><div class="slot">BACK</div></div>
+    <div class="col"><div class="pile"></div>牌庫</div></div>
+  <div class="zone" data-z="hand" style="position:absolute;left:12px;right:12px;bottom:8px;min-height:52px;justify-content:flex-start"><small>手牌（上限 9）</small>
+    <div class="slot">卡</div><div class="slot">卡</div><div class="slot">卡</div><div class="slot">卡</div><div class="slot">卡</div><div class="slot">卡</div></div>
+</div>
+<div class="cap" id="cap"><b>準備</b><span class="pg">規則書 P7</span><p>按「播放」開始。</p></div>
+<div class="bar"><button class="p" id="play">▶ 播放</button><button id="next">下一步</button><button id="replay">↺ 重播</button><a href="index.html"><button>返回遊戲</button></a><div class="dots" id="dots"></div></div>
 </div>
 <script>
-const HAND = ["SP01-007","BP01-011","EB01-014","SP01-030","BP01-002"];
-const FOE = ["BP01-001","BP01-002","BP01-003"];
-const cap = (t) => { document.querySelector("#cap").textContent = t; };
-const stepno = (n) => { document.querySelector("#stepno").textContent = n + " / 6"; };
-const clear = () => { document.querySelectorAll(".board .row").forEach((r) => (r.innerHTML = "")); document.querySelector("#hand").innerHTML = ""; document.querySelectorAll(".card").forEach((c) => c.remove()); };
-const slot = (host, label, text) => { const d = document.createElement("div"); d.className = "slot" + (text ? " filled" : ""); d.textContent = text || label; host.appendChild(d); return d; };
-const cardAt = (x, y, id, cls) => { const d = document.createElement("div"); d.className = "card " + (cls || ""); d.style.left = x + "px"; d.style.top = y + "px"; d.innerHTML = `<img src="images/thumb/${id}.webp" alt="${id}" onerror="this.remove()">`; d.dataset.id = id; document.querySelector(".board").appendChild(d); return d; };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let running = false;
-async function scene(n) {
-  const m = document.querySelector("#pop"); m.classList.remove("show");
-  if (n === 1) { stepno(1); cap("① 開局：猜拳決定誰先手，贏家可選先攻或後攻"); }
-  if (n === 2) { stepno(2); cap("② 蓋放：每回合可把 1 張手牌蓋到基地（明牌，可稍後用）"); }
-  if (n === 3) { stepno(3); cap("③ 號召：把 Lv1–3 的手牌直接放進戰區；Lv4 以上要先撤退角色"); }
-  if (n === 4) { stepno(4); cap("④ 攻擊：先打先鋒、再側翼、最後後衛；贏了就把對手角色送進撤退區"); }
-  if (n === 5) { stepno(5); cap("⑤ 破綻：對手戰區有空位就可以打空位，推進時間線"); }
-  if (n === 6) { stepno(6); cap("⑥ 勝利：先把 9 張衝擊卡放上時間線，或讓對手牌庫耗盡就贏"); }
-}
-async function play() {
-  if (running) return; running = true; document.querySelector("#play").disabled = true;
-  clear();
-  FOE.forEach((id, i) => { const c = cardAt(0, 0, id, "hand"); c.style.left = 80 + i * 90 + "px"; c.style.top = "10px"; });
-  HAND.forEach((id, i) => { const c = cardAt(0, 0, id, "hand"); c.style.left = 110 + i * 70 + "px"; c.style.top = "470px"; });
-  await sleep(700);
-  await scene(1); await sleep(1200);
-  await scene(2);
-  const base = document.querySelector("#my-base"); slot(base, "BASE", ""); slot(base, "BASE", ""); slot(base, "BASE", ""); slot(base, "BASE", "");
-  const moved = document.querySelector('.card[data-id="SP01-007"]');
-  if (moved) { moved.classList.remove("hand"); moved.style.width = "62px"; moved.style.height = "86px"; moved.style.left = "300px"; moved.style.top = "400px"; }
-  await sleep(1400);
-  await scene(3);
-  const summoned = document.querySelector('.card[data-id="BP01-011"]');
-  if (summoned) { summoned.classList.remove("hand"); summoned.style.left = "300px"; summoned.style.top = "272px"; summoned.style.width = "70px"; summoned.style.height = "98px"; }
-  const myBattle = document.querySelector("#my-battle"); slot(myBattle, "FRONT", "FRONT");
-  await sleep(1400);
-  await scene(4);
-  const foeBattle = document.querySelector("#foe-battle"); slot(foeBattle, "WING", "WING");
-  const foeCard = cardAt(0, 0, "BP01-001", "hand"); foeCard.style.left = "300px"; foeCard.style.top = "140px"; foeCard.style.width = "70px"; foeCard.style.height = "98px";
-  await sleep(900);
-  const z = document.querySelector("#pop"); z.style.left = "300px"; z.style.top = "150px"; z.classList.add("show");
-  await sleep(1200);
-  await scene(5);
-  slot(document.querySelector("#foe-battle"), "EMPTY", "空位");
-  await sleep(1300);
-  await scene(6);
-  const tl = document.createElement("div"); tl.style.cssText = "position:absolute;left:50%;top:8px;transform:translateX(-50%);color:#a6e3a1;font-weight:800"; tl.textContent = "時間線 9 / 9 ✓"; document.querySelector(".board").appendChild(tl);
-  await sleep(1600);
-  cap("就是這樣！想試試看嗎？按「帶我打一局」有逐步提示 👉");
-  document.querySelector("#play").disabled = false; running = false;
-}
-document.querySelector("#play").onclick = play;
-document.querySelector("#replay").onclick = () => { document.querySelector("#play").disabled = false; running = false; clear(); play(); };
-</script>
-</body>
-</html>
+const DECK=[["SP01-025","SP01-007","BP01-011","SP01-030","SP01-077"],["BP01-030","BP01-039","BP01-048","BP01-052"]];
+const S=(i)=>`images/thumb/${i}.webp`;
+const stage=document.getElementById("stage"),cap=document.getElementById("cap"),dots=document.getElementById("dots");
+for(let i=0;i<12;i++){const d=document.createElement("span");d.className="dot";dots.appendChild(d)}
+const hl=(z)=>stage.querySelectorAll(".zone").forEach(e=>e.classList.toggle("hl",e.dataset.z===z));
+const clear=()=>stage.querySelectorAll(".card").forEach(e=>e.remove());
+const pos=(z)=>{const r=stage.querySelector(`[data-z="${z}"]`).getBoundingClientRect(),b=stage.getBoundingClientRect();return{x:r.left-b.left+r.width/2-26,y:r.top-b.top+r.height/2-37}};
+const mk=(x,y,id)=>{const d=document.createElement("div");d.className="card";d.style.left=x+"px";d.style.top=y+"px";d.innerHTML=`<img src="${S(id)}" onerror="this.remove()">`;stage.appendChild(d);return d};
+const delay=(ms)=>new Promise(r=>setTimeout(r,ms));
+let stop=false, runId=0;
+const steps=[
+ ()=>capIt("① 準備","P7","每人 50 張角色卡（最多 2 色、同名最多 3）＋9 張衝擊卡。紅藍＝你，Spidy＝電腦。先手用猜拳決定。",null),
+ ()=>capIt("② 起手","P9","雙方抽 6 張。可以調度（放回牌底再抽同數量），先手先調度。Spidy 先手。",null),
+ ()=>capIt("③ 回合流程","P9","一個回合：START（結算）→ DRAW 抽 2 → ACTION → BATTLE → COUNTER → END。",null),
+ async()=>{hl("hand");capIt("④ 蓋放（Spidy）","P10","Spidy 按「基地部署」：手牌面向下放 1 張到基地，然後抽 1 張。",null);await delay(400);
+   const p=pos("fbase");const c=mk(150,300,DECK[1][0]);c.style.left=p.x+"px";c.style.top=p.y+"px";c.style.width="40px";c.style.height="57px"},
+ async()=>{hl("fb");capIt("⑤ 號召（Spidy）","P10","每回合可號召 3 次（先手首回合只有 1 次）。Lv1–3 直接放戰區；Lv4+ 要先撤退合計 Lv 的角色。",null);
+   const p=pos("fb");mk(p.x,280,DECK[1][1]).style.top=(p.y+4)+"px"},
+ ()=>capIt("⑥ 戰鬥（Spidy）","P12","先手首回合跳過戰鬥。之後每回合：可調整位置 1 次 → 先鋒 → 左側翼 → 右側翼 → 後衛，各攻擊 1 次。",null),
+ ()=>capIt("⑦ 攻破綻","P5/P12","打對手戰區的空位＝破綻，放 1 張衝擊卡上時間線。時間線 9 張即勝。",null),
+ async()=>{hl("mb");capIt("⑧ 你的回合：蓋放","P10","按「基地部署」，手牌面向下放基地，抽 1 張。每回合 1 次。",null);
+   const p=pos("mbase");const c=mk(200,520,DECK[0][0]);c.style.left=p.x+"px";c.style.top=p.y+"px";c.style.width="40px";c.style.height="57px"},
+ async()=>{hl("mb");capIt("⑨ 你的回合：號召","P10","點手牌把 Lv1–3 角色放戰區（先鋒/側翼/後衛，每格 1 張）。本回合最多 3 次。",null);
+   const p=pos("mb");mk(p.x-58,p.y,DECK[0][1]);},
+ ()=>capIt("⑩ 結束行動","P9","按「結束行動」進戰鬥階段。戰前可調整 1 次位置；每個角色按先鋒→側翼→後衛順序攻擊。",null),
+ ()=>capIt("⑪ 應對階段","P14","雙方輪流：召喚 1 張有【COUNTER】的手牌（每回合各 1 次）／起動 COUNTER·ACTI／不動作。連續不動作就結束。",null),
+ ()=>capIt("⑫ 結束與勝利","P9/P5","END：效果結束、手牌棄到 9 張。先到時間線 9 張，或令對手牌庫 0 就贏。",null)
+];
+function capIt(t,pg,txt){const n=steps.indexOf(steps.find(s=>s.t===t));
+ const i=steps.findIndex(s=>s.t===t);dots.querySelectorAll(".dot").forEach((d,k)=>d.classList.toggle("on",k<=i));
+ cap.innerHTML=`<b>${t}</b><span class="pg">規則書 ${pg}</span><p>${txt}</p>`;}
+steps.forEach((f,i)=>{f.t=["① 準備","② 起手","③ 回合流程","④ 蓋放（Spidy）","⑤ 號召（Spidy）","⑥ 戰鬥（Spidy）","⑦ 攻破綻","⑧ 你的回合：蓋放","⑨ 你的回合：號召","⑩ 結束行動","⑪ 應對階段","⑫ 結束與勝利"][i]});
+async function run(from=0){const id=++runId;stop=false;clear();
+ for(let i=from;i<steps.length;i++){if(stop||id!==runId)return;await steps[i]();await delay(1500);}}
+document.getElementById("play").onclick=()=>{clear();run(0)};
+document.getElementById("next").onclick=()=>{const i=dots.querySelectorAll(".dot.on").length;steps[Math.min(i,steps.length-1)]()};
+document.getElementById("replay").onclick=()=>{clear();run(0)};
+if(location.search.includes('auto')){setTimeout(()=>document.getElementById('play').click(),250)}
+</script></body></html>
