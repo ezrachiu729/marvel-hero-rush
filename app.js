@@ -8023,6 +8023,57 @@ function demoGuideTick() {
   cap.textContent = duel.phase === "over" ? t.over : (label + (t[duel.phase] || ""));
 }
 
+async function startDemoBotDuel() {
+  const rb = { ids: ["BP01-011","BP01-021","BP01-023","BP01-030","BP01-039","BP01-041","BP01-048","BP01-052","BP01-059","BP01-077","SP01-025","SP01-030","SP01-077","SP01-007","EB01-014","BP01-085","BP01-099","BP01-104"], rush: ["BP01-121","BP01-122","BP01-123"], name: "red blue" };
+  const sp = { ids: ["SP01-002","SP01-006","SP01-009","SP01-011","SP01-019","SP01-022","SP01-024","SP01-025","SP01-026","SP01-027","SP01-028","SP01-030","SP01-037","SP01-041","SP01-061","SP01-068","SP01-071","SP01-077"], rush: ["BP01-121","BP01-122","BP01-123"], name: "spidey try" };
+  try {
+    const resp = await fetch("practice-decks.json", { cache: "no-store" });
+    const data = await resp.json();
+    const RUSH9 = ["BP01-121","BP01-122","BP01-123","BP01-124","BP01-125","BP01-126","BP01-127","BP01-128","BP01-129"];
+    const pick = (name) => {
+      const dk = (data.decks || []).find((x) => x.name === name) || (data.decks || [])[0];
+      if (!dk) return null;
+      const ids = [];
+      (dk.deck || []).forEach((it) => { for (let i = 0; i < (it.count || 1); i++) ids.push(it.card_no); });
+      const n = Math.max(1, Math.min(9, Number(dk.rushCount) || 9));
+      return { ids, rush: RUSH9.slice(0, n), name: dk.name };
+    };
+    const p1 = pick("red blue"), p2 = pick("spidey try");
+    if (p1 && p1.ids.length) Object.assign(rb, p1);
+    if (p2 && p2.ids.length) Object.assign(sp, p2);
+  } catch (e) {}
+  startDuel(null, "bot", false, { player: rb, cpu: sp });
+  screen = "duel"; applyScreen(); renderDuel();
+  duel.demo = true; duel.demoBot = true;
+  clearInterval(duelDemoTimer);
+  duelDemoTimer = setInterval(demoBotTick, 700);
+}
+function demoBotTick() {
+  const leave = !duel || screen !== "duel";
+  if (leave) {
+    clearInterval(duelDemoTimer);
+    const c = document.getElementById("demo-cap"); if (c) c.remove();
+    return;
+  }
+  if (duel.phase === "over") {
+    duelLog(dt("demoOver") || "示範完成");
+    document.title = "DEMO-DONE";
+    clearInterval(duelDemoTimer);
+    return;
+  }
+  if (duel.phase === "order" && !duel.order?.reveal) {
+    if (!duel.order || !duel.order.pick) { try { chooseOrderMethod("rps"); } catch (e) {} }
+    if (duel.order) {
+      if (!duel.order.pick) { try { orderPick(Math.floor(rand() * 3)); } catch (e) {} }
+      if (duel.order.pick && !duel.order.reveal) { try { revealOrder(); } catch (e) {} }
+    }
+    return;
+  }
+  if (duel.phase === "order" && duel.order?.reveal) { try { chooseOrderSeat(duel.order.winner === 0 ? "first" : "second"); } catch (e) {} return; }
+  if (duel.phase === "mulligan") { try { finishMulligan(); } catch (e) {} return; }
+  if (duel.phase === "handoff") { try { acceptHandoff(); } catch (e) {} return; }
+  try { botAct(); } catch (e) { document.title = "DEMO-ERR"; }
+}
 function startBotReplay(items) {
   const keep = items.filter((line) => /發動|效果|抽|捨棄|攻擊|撤退|召喚|蓋放|破綻|勝|敗/.test(line)).slice(0, 12);
   if (!duel || !keep.length) return;
@@ -11638,6 +11689,7 @@ async function init() {
   applyScreen();
 }
 
+if (new URLSearchParams(location.search).get('demo') === '2') setTimeout(() => { try { startDemoBotDuel(); } catch (e) { document.title = 'DEMO-ERR'; } }, 800);
 if (new URLSearchParams(location.search).get('demo') === '1') setTimeout(() => { try { startDemoDuel(); } catch (e) { document.title = 'DEMO-ERR'; } }, 1200);
 init().catch((err) => {
   $("card-list").innerHTML = `<p class="on-page-note is-error text-sm p-4">${escapeHtml(t("alert.loadFail", { message: err.message }))}</p>`;
