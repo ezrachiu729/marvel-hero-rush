@@ -1,0 +1,492 @@
+{
+  "rules": {
+    "rushLimit": null,
+    "note": "Rush Point 補至 9 張（BP01-121~129），不設上限，供 bot 對戰測試用；正式牌組仍依官方的 Rush Point 數量。"
+  },
+  "decks": [
+    {
+      "name": "spidey try",
+      "savedAt": "2026-12-01T01:34:38.176Z",
+      "visibility": "public",
+      "deckCount": 50,
+      "rushCount": 9,
+      "paddedRush": false,
+      "deck": [
+        {
+          "card_no": "SP01-034",
+          "count": 1
+        },
+        {
+          "card_no": "SP01-036",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-033",
+          "count": 1
+        },
+        {
+          "card_no": "SP01-079",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-077",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-030",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-032",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-068",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-070",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-025",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-026",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-027",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-065",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-067",
+          "count": 2
+        },
+        {
+          "card_no": "SP01-064",
+          "count": 1
+        },
+        {
+          "card_no": "SP01-021",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-022",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-063",
+          "count": 3
+        },
+        {
+          "card_no": "SD04-002",
+          "count": 3
+        }
+      ],
+      "rush": [
+        {
+          "card_no": "BP01-121",
+          "count": 1
+        },
+        {
+          "card_no": "BP01-122",
+          "count": 1
+        },
+        {
+          "card_no": "BP01-123",
+          "count": 1
+        },
+        {
+          "card_no": "BP01-124",
+          "count": 1
+        },
+        {
+          "card_no": "BP01-125",
+          "count": 1
+        },
+        {
+          "card_no": "BP01-126",
+          "count": 1
+        },
+        {
+          "card_no": "BP01-127",
+          "count": 1
+        },
+        {
+          "card_no": "BP01-128",
+          "count": 1
+        },
+        {
+          "card_no": "BP01-129",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "name": "red blue",
+      "savedAt": "2026-12-02T08:45:39.415Z",
+      "visibility": "public",
+      "deckCount": 50,
+      "rushCount": 9,
+      "paddedRush": true,
+      "deck": [
+        {
+          "card_no": "BP01-080",
+          "count": 3
+        },
+        {
+          "card_no": "BP01-083",
+          "count": 2
+        },
+        {
+          "card_no": "BP01-077",
+          "count": 3
+        },
+        {
+          "card_no": "BP01-011",
+          "count": 2
+        },
+        {
+          "card_no": "BP01-015",
+          "count": 3
+        },
+        {
+          "card_no": "BP01-013",
+          "count": 2
+        },
+        {
+          "card_no": "BP01-064",
+          "count": 3
+        },
+        {
+          "card_no": "BP01-066",
+          "count": 3
+        },
+        {
+          "card_no": "BP01-067",
+          "count": 2
+        },
+        {
+          "card_no": "BP01-001",
+          "count": 2
+        },
+        {
+          "card_no": "BP01-002",
+          "count": 3
+        },
+        {
+          "card_no": "BP01-063",
+          "count": 2
+        },
+        {
+          "card_no": "SD03-011",
+          "count": 3
+        },
+        {
+          "card_no": "SD03-004",
+          "count": 3
+        },
+        {
+          "card_no": "SD03-001",
+          "count": 2
+        },
+        {
+          "card_no": "SP01-042",
+          "count": 2
+        },
+        {
+          "card_no": "SP01-006",
+          "count": 2
+        },
+        {
+          "card_no": "SP01-007",
+          "count": 2
+        },
+        {
+          "card_no": "SP01-044",
+          "count": 2
+        },
+        {
+          "card_no": "BP01-061",
+          "count": 1
+        },
+        {
+          "card_no": "BP01-022",
+          "count": 3
+        }
+      ],
+      "rush": [
+        {
+          "card_no": "BP01-121",
+          "count": 3
+        },
+        {
+          "card_no": "BP01-122",
+          "count": 3
+        },
+        {
+          "card_no": "BP01-123",
+          "count": 3
+        },
+        {
+          "card_no": "BP01-124"
+        },
+        {
+          "card_no": "BP01-125"
+        },
+        {
+          "card_no": "BP01-126"
+        },
+        {
+          "card_no": "BP01-127"
+        },
+        {
+          "card_no": "BP01-128"
+        },
+        {
+          "card_no": "BP01-129"
+        }
+      ]
+    },
+    {
+      "name": "GOTG orange green",
+      "savedAt": "2026-12-02T08:50:00.342Z",
+      "visibility": "public",
+      "deckCount": 50,
+      "rushCount": 9,
+      "paddedRush": false,
+      "deck": [
+        {
+          "card_no": "PB02-001",
+          "count": 3
+        },
+        {
+          "card_no": "PB02-003",
+          "count": 3
+        },
+        {
+          "card_no": "PB02-004",
+          "count": 3
+        },
+        {
+          "card_no": "PB02-005",
+          "count": 3
+        },
+        {
+          "card_no": "PB02-006",
+          "count": 3
+        },
+        {
+          "card_no": "PB02-008",
+          "count": 3
+        },
+        {
+          "card_no": "PB02-009",
+          "count": 3
+        },
+        {
+          "card_no": "PB02-010",
+          "count": 2
+        },
+        {
+          "card_no": "SD05-017",
+          "count": 2
+        },
+        {
+          "card_no": "SD05-011",
+          "count": 3
+        },
+        {
+          "card_no": "LP01-064",
+          "count": 3
+        },
+        {
+          "card_no": "BP01-104",
+          "count": 3
+        },
+        {
+          "card_no": "BP01-106",
+          "count": 2
+        },
+        {
+          "card_no": "BP01-099",
+          "count": 3
+        },
+        {
+          "card_no": "LP01-056",
+          "count": 2
+        },
+        {
+          "card_no": "SP01-067",
+          "count": 2
+        },
+        {
+          "card_no": "PB01-005",
+          "count": 3
+        },
+        {
+          "card_no": "PB01-006",
+          "count": 2
+        },
+        {
+          "card_no": "TB01-001",
+          "count": 2
+        }
+      ],
+      "rush": [
+        {
+          "card_no": "BP01-121",
+          "count": 1
+        },
+        {
+          "card_no": "BP01-122",
+          "count": 1
+        },
+        {
+          "card_no": "BP01-123",
+          "count": 1
+        },
+        {
+          "card_no": "BP01-124",
+          "count": 1
+        },
+        {
+          "card_no": "BP01-125",
+          "count": 1
+        },
+        {
+          "card_no": "BP01-126",
+          "count": 1
+        },
+        {
+          "card_no": "BP01-127",
+          "count": 1
+        },
+        {
+          "card_no": "BP01-128",
+          "count": 1
+        },
+        {
+          "card_no": "BP01-129",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "name": "red blue knull",
+      "savedAt": "2026-12-02T08:57:52.556Z",
+      "visibility": "public",
+      "deckCount": 50,
+      "rushCount": 9,
+      "paddedRush": true,
+      "deck": [
+        {
+          "card_no": "SP01-054",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-053",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-058",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-050",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-051",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-052",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-047",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-044",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-043",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-042",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-006",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-001",
+          "count": 3
+        },
+        {
+          "card_no": "BP01-011",
+          "count": 3
+        },
+        {
+          "card_no": "BP01-077",
+          "count": 3
+        },
+        {
+          "card_no": "BP01-066",
+          "count": 3
+        },
+        {
+          "card_no": "BP01-002",
+          "count": 3
+        },
+        {
+          "card_no": "BP01-061",
+          "count": 2
+        }
+      ],
+      "rush": [
+        {
+          "card_no": "SP01-081",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-082",
+          "count": 3
+        },
+        {
+          "card_no": "SP01-083",
+          "count": 3
+        },
+        {
+          "card_no": "BP01-121"
+        },
+        {
+          "card_no": "BP01-122"
+        },
+        {
+          "card_no": "BP01-123"
+        },
+        {
+          "card_no": "BP01-124"
+        },
+        {
+          "card_no": "BP01-125"
+        },
+        {
+          "card_no": "BP01-126"
+        }
+      ]
+    }
+  ]
+}

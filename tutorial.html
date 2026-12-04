@@ -1,84 +1,68 @@
 <!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>實戰示範 · 紅藍 vs Spidy</title>
 <style>
-:root{--bg:#0e0f16;--panel:#171826;--line:#2c2e44;--text:#e7eaf6;--sub:#a3a9c2;--blue:#89b4fa;--yellow:#f9e2af;--red:#f38ba8;--green:#a6e3a1}
+:root{--bg:#0e0f16;--panel:#171826;--line:#2c2e44;--text:#e7eaf6;--sub:#a3a9c2;--blue:#89b4fa;--yellow:#f9e2af}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans TC","Segoe UI",system-ui,sans-serif}
-.wrap{max-width:1060px;margin:0 auto;padding:14px 16px 24px}
-h1{font-size:1.22rem;margin:0}.meta{color:var(--sub);font-size:.8rem;margin:4px 0 10px}
-.stage{position:relative;border:1px solid var(--line);border-radius:16px;background:radial-gradient(circle at 50% 18%,#2c1d26,#120d11 60%);padding:10px 12px 82px;min-height:440px}
-.side{display:grid;grid-template-columns:64px 1fr 74px;gap:8px;align-items:center;margin:4px 0}
-.zone{border:1px dashed #5b464c;border-radius:10px;min-height:86px;display:flex;gap:6px;align-items:center;justify-content:center;position:relative;transition:.25s}
-.zone small{position:absolute;top:-8px;left:8px;font-size:.6rem;color:#b9a4a9;background:#150e12;padding:0 6px;border-radius:6px}
-.zone.hl{border-color:var(--yellow);box-shadow:0 0 0 2px rgba(249,226,175,.3),0 0 18px rgba(249,226,175,.16)}
-.slot{width:52px;height:74px;border:1px solid #4a3a40;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:.55rem;color:#8c787e}
-.pile{width:46px;height:66px;border-radius:8px;border:1px solid #6b4a52;background:repeating-linear-gradient(45deg,#7a2c3a,#7a2c3a 6px,#5e1f2c 6px,#5e1f2c 12px)}
-.col{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.58rem;color:var(--sub)}
-.card{position:absolute;width:52px;height:74px;border-radius:8px;overflow:hidden;border:1px solid rgba(137,180,250,.55);box-shadow:0 8px 18px rgba(0,0,0,.5);transition:all .7s cubic-bezier(.2,.8,.2,1);z-index:5;background:#000}
-.card img{width:100%;height:100%;object-fit:cover}
-.cap{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:11px 13px;background:rgba(23,24,38,.96);min-height:92px}
+.wrap{max-width:880px;margin:0 auto;padding:14px 16px 28px}
+h1{font-size:1.15rem;margin:0}.meta{color:var(--sub);font-size:.8rem;margin:4px 0 10px}
+.stage{position:relative;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#120d11}
+.stage img{display:block;width:100%;height:auto}
+.rect{position:absolute;border:2px solid rgba(249,226,175,.0);border-radius:10px;transition:.3s;pointer-events:none}
+.rect.on{border-color:var(--yellow);box-shadow:0 0 0 2px rgba(249,226,175,.25),0 0 26px rgba(249,226,175,.30);background:rgba(249,226,175,.07)}
+.tag{position:absolute;left:8px;top:-11px;font-size:.62rem;background:#1b1520;border:1px solid var(--yellow);color:var(--yellow);border-radius:999px;padding:1px 8px;display:none}.rect.on .tag{display:block}
+.cap{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:11px 13px;background:rgba(23,24,38,.96);min-height:100px}
 .cap b{color:var(--yellow)}.cap .pg{color:var(--blue);font-size:.76rem;margin-left:6px}
-.cap p{margin:6px 0 0;font-size:.88rem;color:#cfd5ea;line-height:1.55}
+.cap p{margin:6px 0 0;font-size:.9rem;color:#cfd5ea;line-height:1.6}
 .bar{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
 button{background:#1d2030;color:var(--text);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font:inherit;cursor:pointer}
 button.p{background:var(--blue);color:#0f1118;border-color:var(--blue);font-weight:800}
 .dots{margin-left:auto;display:flex;gap:5px}.dot{width:8px;height:8px;border-radius:50%;background:#343650}.dot.on{background:var(--blue)}
-@media(max-width:640px){.slot,.card{width:40px;height:57px}.zone{min-height:66px}.side{grid-template-columns:52px 1fr 58px}}
 </style></head><body><div class="wrap">
 <h1>實戰示範：紅藍 vs Spidy（Spidy 先手）</h1>
-<p class="meta">用一副真實對局的流程逐步示範，字幕跟規則書頁碼。按「播放」自動播，或按「下一步」自己看。</p>
+<p class="meta">場地就是遊戲本身的棋盤（截圖）；牌組來源：公開牌組 red blue vs spidey try（原封 copy）。字幕跟規則書頁碼。按「播放」自動播，或按「下一步」自己看。</p>
 <div class="stage" id="stage">
-  <div class="side"><div class="col"><div class="pile"></div>牌庫</div>
-    <div class="zone" data-z="fb"><small>對手戰區</small><div class="slot">FRONT</div><div class="slot">WING</div><div class="slot">WING</div><div class="slot">BACK</div></div>
-    <div class="col"><div class="pile" style="background:#8a5a2a"></div>衝擊</div></div>
-  <div class="side"><div></div>
-    <div class="zone" data-z="fbase" style="min-height:52px"><small>對手基地（6）</small><div class="slot">BASE</div><div class="slot">BASE</div><div class="slot">BASE</div><div class="slot">BASE</div><div class="slot">BASE</div></div><div></div></div>
-  <div class="side"><div></div>
-    <div class="zone" data-z="mbase" style="min-height:52px"><small>我方基地（6）</small><div class="slot">BASE</div><div class="slot">BASE</div><div class="slot">BASE</div><div class="slot">BASE</div><div class="slot">BASE</div></div><div></div></div>
-  <div class="side"><div class="col"><div class="pile" style="background:#8a5a2a"></div>衝擊</div>
-    <div class="zone" data-z="mb"><small>我方戰區</small><div class="slot">FRONT</div><div class="slot">WING</div><div class="slot">WING</div><div class="slot">BACK</div></div>
-    <div class="col"><div class="pile"></div>牌庫</div></div>
-  <div class="zone" data-z="hand" style="position:absolute;left:12px;right:12px;bottom:8px;min-height:52px;justify-content:flex-start"><small>手牌（上限 9）</small>
-    <div class="slot">卡</div><div class="slot">卡</div><div class="slot">卡</div><div class="slot">卡</div><div class="slot">卡</div><div class="slot">卡</div></div>
+  <img src="images/tutorial-board.png?v=20261204e" alt="遊戲棋盤">
+  <div class="rect" data-z="tfoe" style="left:0%;top:7.5%;width:12.4%;height:30.8%"><span class="tag">對手時間線</span></div>
+  <div class="rect" data-z="fdeck" style="left:3.8%;top:6.8%;width:8.9%;height:10.3%"><span class="tag">對手牌庫</span></div>
+  <div class="rect" data-z="frush" style="left:90.3%;top:6.8%;width:8.9%;height:10.3%"><span class="tag">對手衝擊</span></div>
+  <div class="rect" data-z="fbase" style="left:34%;top:8.2%;width:32.3%;height:5.8%"><span class="tag">對手基地</span></div>
+  <div class="rect" data-z="fb" style="left:40.7%;top:14.8%;width:20.2%;height:23.8%"><span class="tag">對手戰區</span></div>
+  <div class="rect" data-z="fside" style="left:70.3%;top:56.2%;width:9.4%;height:23.3%"><span class="tag">撤退／虛空</span></div>
+  <div class="rect" data-z="mb" style="left:40.7%;top:49.3%;width:20.2%;height:31.5%"><span class="tag">我方戰區</span></div>
+  <div class="rect" data-z="mbase" style="left:27.2%;top:89%;width:43.1%;height:6.3%"><span class="tag">我方基地</span></div>
+  <div class="rect" data-z="hand" style="left:20%;top:93%;width:59%;height:6%"><span class="tag">手牌</span></div>
+  <div class="rect" data-z="tmy" style="left:0%;top:47.9%;width:12.4%;height:32.9%"><span class="tag">我方時間線</span></div>
+  <div class="rect" data-z="mdeck" style="left:90.3%;top:87.9%;width:8.9%;height:11%"><span class="tag">牌庫</span></div>
+  <div class="rect" data-z="mrush" style="left:3.8%;top:89%;width:8.9%;height:10.9%"><span class="tag">衝擊</span></div>
+  <div style="position:absolute;left:0;right:0;bottom:0;height:6%;background:linear-gradient(to bottom,rgba(18,13,17,0),#120d11 65%)"></div>
 </div>
 <div class="cap" id="cap"><b>準備</b><span class="pg">規則書 P7</span><p>按「播放」開始。</p></div>
 <div class="bar"><button class="p" id="play">▶ 播放</button><button id="next">下一步</button><button id="replay">↺ 重播</button><a href="index.html"><button>返回遊戲</button></a><div class="dots" id="dots"></div></div>
 </div>
 <script>
-const DECK=[["SP01-025","SP01-007","BP01-011","SP01-030","SP01-077"],["BP01-030","BP01-039","BP01-048","BP01-052"]];
-const S=(i)=>`images/thumb/${i}.webp`;
 const stage=document.getElementById("stage"),cap=document.getElementById("cap"),dots=document.getElementById("dots");
-for(let i=0;i<12;i++){const d=document.createElement("span");d.className="dot";dots.appendChild(d)}
-const hl=(z)=>stage.querySelectorAll(".zone").forEach(e=>e.classList.toggle("hl",e.dataset.z===z));
-const clear=()=>stage.querySelectorAll(".card").forEach(e=>e.remove());
-const pos=(z)=>{const r=stage.querySelector(`[data-z="${z}"]`).getBoundingClientRect(),b=stage.getBoundingClientRect();return{x:r.left-b.left+r.width/2-26,y:r.top-b.top+r.height/2-37}};
-const mk=(x,y,id)=>{const d=document.createElement("div");d.className="card";d.style.left=x+"px";d.style.top=y+"px";d.innerHTML=`<img src="${S(id)}" onerror="this.remove()">`;stage.appendChild(d);return d};
-const delay=(ms)=>new Promise(r=>setTimeout(r,ms));
-let stop=false, runId=0;
 const steps=[
- ()=>capIt("① 準備","P7","每人 50 張角色卡（最多 2 色、同名最多 3）＋9 張衝擊卡。紅藍＝你，Spidy＝電腦。先手用猜拳決定。",null),
- ()=>capIt("② 起手","P9","雙方抽 6 張。可以調度（放回牌底再抽同數量），先手先調度。Spidy 先手。",null),
- ()=>capIt("③ 回合流程","P9","一個回合：START（結算）→ DRAW 抽 2 → ACTION → BATTLE → COUNTER → END。",null),
- async()=>{hl("hand");capIt("④ 蓋放（Spidy）","P10","Spidy 按「基地部署」：手牌面向下放 1 張到基地，然後抽 1 張。",null);await delay(400);
-   const p=pos("fbase");const c=mk(150,300,DECK[1][0]);c.style.left=p.x+"px";c.style.top=p.y+"px";c.style.width="40px";c.style.height="57px"},
- async()=>{hl("fb");capIt("⑤ 號召（Spidy）","P10","每回合可號召 3 次（先手首回合只有 1 次）。Lv1–3 直接放戰區；Lv4+ 要先撤退合計 Lv 的角色。",null);
-   const p=pos("fb");mk(p.x,280,DECK[1][1]).style.top=(p.y+4)+"px"},
- ()=>capIt("⑥ 戰鬥（Spidy）","P12","先手首回合跳過戰鬥。之後每回合：可調整位置 1 次 → 先鋒 → 左側翼 → 右側翼 → 後衛，各攻擊 1 次。",null),
- ()=>capIt("⑦ 攻破綻","P5/P12","打對手戰區的空位＝破綻，放 1 張衝擊卡上時間線。時間線 9 張即勝。",null),
- async()=>{hl("mb");capIt("⑧ 你的回合：蓋放","P10","按「基地部署」，手牌面向下放基地，抽 1 張。每回合 1 次。",null);
-   const p=pos("mbase");const c=mk(200,520,DECK[0][0]);c.style.left=p.x+"px";c.style.top=p.y+"px";c.style.width="40px";c.style.height="57px"},
- async()=>{hl("mb");capIt("⑨ 你的回合：號召","P10","點手牌把 Lv1–3 角色放戰區（先鋒/側翼/後衛，每格 1 張）。本回合最多 3 次。",null);
-   const p=pos("mb");mk(p.x-58,p.y,DECK[0][1]);},
- ()=>capIt("⑩ 結束行動","P9","按「結束行動」進戰鬥階段。戰前可調整 1 次位置；每個角色按先鋒→側翼→後衛順序攻擊。",null),
- ()=>capIt("⑪ 應對階段","P14","雙方輪流：召喚 1 張有【COUNTER】的手牌（每回合各 1 次）／起動 COUNTER·ACTI／不動作。連續不動作就結束。",null),
- ()=>capIt("⑫ 結束與勝利","P9/P5","END：效果結束、手牌棄到 9 張。先到時間線 9 張，或令對手牌庫 0 就贏。",null)
+ ["準備","P7","每人 50 張角色卡（最多 2 色、同名最多 3）＋9 張衝擊卡。紅藍＝你，Spidy＝電腦。先手用猜拳決定。",""],
+ ["起手","P9","雙方抽 6 張。可以調度（放回牌底再抽同數量），先手先調度；Spidy 先手。","hand"],
+ ["回合流程","P9","一個回合：START 結算 → DRAW 抽 2 → ACTION 行動 → BATTLE 戰鬥 → COUNTER 應對 → END 結束。",""],
+ ["蓋放","P10","Spidy 從手牌面向下放 1 張到自己的基地，然後抽 1 張。每回合只能蓋放一次。","fbase"],
+ ["號召","P10","每回合可號召 3 次（先手首回合只有 1 次）。Lv1–3 直接放戰區；Lv4+ 要先撤退合計 Lv 的角色。","fb"],
+ ["戰鬥","P12","先手首回合跳過戰鬥。之後每回合：戰前可調整位置 1 次 → 先鋒 → 左側翼 → 右側翼 → 後衛，各攻擊 1 次。","fb"],
+ ["攻破綻","P5/P12","打對手戰區的空位＝破綻，放 1 張衝擊卡到時間線。時間線 9 張即勝。","tfoe"],
+ ["你的回合：蓋放","P10","輪到你：按「基地部署」，手牌面向下放基地，抽 1 張。每回合 1 次。","mbase"],
+ ["你的回合：號召","P10","點手牌把 Lv1–3 角色放戰區（先鋒／側翼／後衛，每格 1 張）。本回合最多 3 次。","mb"],
+ ["結束行動","P9","按「結束行動」進戰鬥階段。戰前可調整 1 次位置；每個角色按先鋒→側翼→後衛順序攻擊。","mb"],
+ ["應對階段","P14","雙方輪流：召喚 1 張有【COUNTER】的手牌（每回合各 1 次）／起動 COUNTER·ACTI／不動作。連續不動作就結束。","hand"],
+ ["結束與勝利","P9/P5","END：效果結束、手牌棄到 9 張。先到時間線 9 張，或令對手牌庫 0 就贏。",""]
 ];
-function capIt(t,pg,txt){const n=steps.indexOf(steps.find(s=>s.t===t));
- const i=steps.findIndex(s=>s.t===t);dots.querySelectorAll(".dot").forEach((d,k)=>d.classList.toggle("on",k<=i));
- cap.innerHTML=`<b>${t}</b><span class="pg">規則書 ${pg}</span><p>${txt}</p>`;}
-steps.forEach((f,i)=>{f.t=["① 準備","② 起手","③ 回合流程","④ 蓋放（Spidy）","⑤ 號召（Spidy）","⑥ 戰鬥（Spidy）","⑦ 攻破綻","⑧ 你的回合：蓋放","⑨ 你的回合：號召","⑩ 結束行動","⑪ 應對階段","⑫ 結束與勝利"][i]});
-async function run(from=0){const id=++runId;stop=false;clear();
- for(let i=from;i<steps.length;i++){if(stop||id!==runId)return;await steps[i]();await delay(1500);}}
-document.getElementById("play").onclick=()=>{clear();run(0)};
-document.getElementById("next").onclick=()=>{const i=dots.querySelectorAll(".dot.on").length;steps[Math.min(i,steps.length-1)]()};
-document.getElementById("replay").onclick=()=>{clear();run(0)};
-if(location.search.includes('auto')){setTimeout(()=>document.getElementById('play').click(),250)}
+for(let i=0;i<steps.length;i++){const d=document.createElement("span");d.className="dot";dots.appendChild(d)}
+function show(i){const [t,pg,txt,z]=steps[i];cap.innerHTML=`<b>${t}</b><span class="pg">規則書 ${pg}</span><p>${txt}</p>`;
+ stage.querySelectorAll(".rect").forEach(e=>e.classList.toggle("on",!!z&&e.dataset.z===z));
+ dots.querySelectorAll(".dot").forEach((d,k)=>d.classList.toggle("on",k<=i));}
+let runId=0,stop=false;
+async function play(){const id=++runId;stop=false;for(let i=0;i<steps.length;i++){if(stop||id!==runId)return;show(i);await new Promise(r=>setTimeout(r,2600));}}
+document.getElementById("play").onclick=()=>play();
+document.getElementById("next").onclick=()=>{const i=dots.querySelectorAll(".dot.on").length;show(Math.min(i,steps.length-1))};
+document.getElementById("replay").onclick=()=>{stop=true;show(0);play()};
+show(0);
+if(location.search.includes("auto"))setTimeout(()=>play(),300);
 </script></body></html>

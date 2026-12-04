@@ -7920,7 +7920,7 @@ function demoFindButton(texts) {
 function demoTick() {
   if (!duel || !duel.demo) { clearInterval(duelDemoTimer); return; }
   let cap = document.getElementById("demo-cap");
-  if (!cap) { cap = document.createElement("div"); cap.id = "demo-cap"; cap.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:200;background:rgba(11,12,20,.94);border:1px solid rgba(137,180,250,.4);border-radius:12px;padding:10px 18px;font:600 15px/1.5 system-ui,sans-serif;color:#e6e9f5;box-shadow:0 12px 30px rgba(0,0,0,.5);max-width:80vw;text-align:center"; document.body.appendChild(cap); }
+  if (!cap) { cap = document.createElement("div"); cap.id = "demo-cap"; cap.style.cssText = "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:200;background:rgba(11,12,20,.94);border:1px solid rgba(137,180,250,.4);border-radius:12px;padding:10px 18px;font:600 15px/1.5 system-ui,sans-serif;color:#e6e9f5;box-shadow:0 12px 30px rgba(0,0,0,.5);max-width:80vw;text-align:center"; document.body.appendChild(cap); if (/nocap=1/.test(location.search)) cap.style.display = "none"; }
   const tips = { order: "先猜拳決定先後攻（電腦同時出拳）", mulligan: "起手 6 張，可換牌；先手先調整", handoff: "換手", action: "行動階段：蓋放 1 張 → 號召（最多 3 次）→ 結束行動", battle: "戰鬥階段：調整位置 → 先鋒 → 側翼 → 後衛", counter: "應對階段：雙方輪流召喚 COUNTER／起動／不動作", discard: "回合結束：手牌棄到 9 張" };
   cap.textContent = duel.phase === "over" ? "示範完成" : ("示範：" + (tips[duel.phase] || ""));
   if (duel.phase === "over") { duel.demo = false; clearInterval(duelDemoTimer); document.title = "DEMO-DONE"; return; }
@@ -7971,10 +7971,26 @@ function demoTick() {
   if (hand) { hand.click(); }
 }
 let duelDemoTimer = null;
-function startDemoDuel() {
+async function startDemoDuel() {
   globalThis.__DEMO_SEED__ = (globalThis.__DEMO_SEED__ || "");
   const rb = { ids: ["BP01-011","BP01-021","BP01-023","BP01-030","BP01-039","BP01-041","BP01-048","BP01-052","BP01-059","BP01-077","SP01-025","SP01-030","SP01-077","SP01-007","EB01-014","BP01-085","BP01-099","BP01-104"], rush: ["BP01-121","BP01-122","BP01-123"], name: "紅藍 · 示範" };
   const sp = { ids: ["SP01-002","SP01-006","SP01-009","SP01-011","SP01-019","SP01-022","SP01-024","SP01-025","SP01-026","SP01-027","SP01-028","SP01-030","SP01-037","SP01-041","SP01-061","SP01-068","SP01-071","SP01-077"], rush: ["BP01-121","BP01-122","BP01-123"], name: "Spidy · 示範" };
+  try {
+    const resp = await fetch("practice-decks.json", { cache: "no-store" });
+    const data = await resp.json();
+    const RUSH9 = ["BP01-121","BP01-122","BP01-123","BP01-124","BP01-125","BP01-126","BP01-127","BP01-128","BP01-129"];
+    const pick = (name) => {
+      const dk = (data.decks || []).find((x) => x.name === name) || (data.decks || [])[0];
+      if (!dk) return null;
+      const ids = [];
+      (dk.deck || []).forEach((it) => { for (let i = 0; i < (it.count || 1); i++) ids.push(it.card_no); });
+      const n = Math.max(1, Math.min(9, Number(dk.rushCount) || 9));
+      return { ids, rush: RUSH9.slice(0, n), name: dk.name };
+    };
+    const p1 = pick("red blue"), p2 = pick("spidey try");
+    if (p1 && p1.ids.length) Object.assign(rb, p1);
+    if (p2 && p2.ids.length) Object.assign(sp, p2);
+  } catch (e) { /* fallback to built-in lists */ }
   startDuel(null, "bot", false, { player: rb, cpu: sp });
   screen = "duel"; applyScreen(); renderDuel();
   duel.demo = true;
