@@ -57,7 +57,7 @@ html, body { overflow-x: hidden; }
   <div style="position:absolute;left:0;right:0;bottom:0;height:6%;background:linear-gradient(to bottom,rgba(18,13,17,0),#120d11 65%)"></div>
 </div>
 <div class="cap" id="cap"><b>準備</b><span class="pg">規則書 P7</span><p>按「播放」開始。</p></div>
-<div class="bar"><button class="p" id="play">▶ 播放</button><button id="next">下一步</button><button id="replay">↺ 重播</button><a href="index.html"><button>返回遊戲</button></a><div class="dots" id="dots"></div></div>
+<div class="bar"><button class="p" id="play">▶ 播放</button><button id="next">下一步</button><button id="replay">↺ 重播</button><a href="index.html" id="tryLink" style="display:none"><button>開始試玩</button></a><div class="dots" id="dots"></div></div>
 </div>
 <script>
 const stage=document.getElementById("stage"),cap=document.getElementById("cap"),dots=document.getElementById("dots");
@@ -78,6 +78,7 @@ const steps=[
 for(let i=0;i<steps.length;i++){const d=document.createElement("span");d.className="dot";dots.appendChild(d)}
 function show(i){const [t,pg,txt,z]=steps[i];cap.innerHTML=`<b>${t}</b><span class="pg">規則書 ${pg}</span><p>${txt}</p>`;
  stage.querySelectorAll(".rect").forEach(e=>e.classList.toggle("on",!!z&&e.dataset.z===z));
+ const _tl=document.getElementById("tryLink"); if(_tl) _tl.style.display = (i === steps.length-1) ? "" : "none";
  dots.querySelectorAll(".dot").forEach((d,k)=>d.classList.toggle("on",k<=i));}
 let runId=0,stop=false;
 async function play(){const id=++runId;stop=false;for(let i=0;i<steps.length;i++){if(stop||id!==runId)return;show(i);await new Promise(r=>setTimeout(r,2600));}}
