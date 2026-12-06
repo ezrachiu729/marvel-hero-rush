@@ -11694,3 +11694,21 @@ if (new URLSearchParams(location.search).get('demo') === '1') setTimeout(() => {
 init().catch((err) => {
   $("card-list").innerHTML = `<p class="on-page-note is-error text-sm p-4">${escapeHtml(t("alert.loadFail", { message: err.message }))}</p>`;
 });
+// askClamp: keep popups inside narrow screens
+(function () {
+  if (typeof window === "undefined") return;
+  function clamp() {
+    if (window.innerWidth > 600) return;
+    document.querySelectorAll(".duel-ask, .duel-ask.is-wide").forEach(function (el) {
+      el.style.setProperty("left", "10px", "important");
+      el.style.setProperty("right", "10px", "important");
+      el.style.setProperty("width", "auto", "important");
+      el.style.setProperty("max-width", "calc(100vw - 20px)", "important");
+      el.style.setProperty("box-sizing", "border-box", "important");
+      el.style.setProperty("transform", "none", "important");
+      el.style.setProperty("margin-left", "0", "important");
+      el.style.setProperty("margin-right", "0", "important");
+    });
+  }
+  setInterval(clamp, 400);
+})();

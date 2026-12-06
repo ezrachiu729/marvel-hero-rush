@@ -2323,3 +2323,17 @@ body.has-guide-callout .duel-guide {
 @media(max-width:520px){.ohand{width:30px;height:44px}.order-mat{padding:10px 12px}}
 
 .duel-cover{position:fixed !important;inset:0 !important;z-index:80 !important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(8,6,8,.9)!important}
+
+/* mobile-duel */
+@media (max-width: 560px) {
+  html, body { overflow-x: hidden; }
+  .duel-ask {
+    left: 3vw !important; right: 3vw !important; width: auto !important;
+    max-width: 94vw !important; padding: 14px 12px !important;
+    box-sizing: border-box; max-height: 86vh; overflow-y: auto;
+  }
+  .duel-ask button, .duel-ask .btn { font-size: 13px !important; padding: 8px 10px !important; }
+  .duel-ask h3, .duel-ask .ask-title { font-size: 15px !important; }
+  .duel-guide { font-size: 12px !important; line-height: 1.45; padding: 8px 10px !important; }
+  .duel-dock button, .duel-dock .btn { font-size: 12px !important; }
+}
