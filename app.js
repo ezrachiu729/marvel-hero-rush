@@ -11780,3 +11780,47 @@ init().catch((err) => {
   document.addEventListener("DOMContentLoaded", wire);
   setTimeout(wire, 800);
 })();
+
+// save / load named decks
+(function () {
+  const KEY = "mhr_saved_decks";
+  function list() { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { return []; } }
+  function wire() {
+    const saveBtn = document.getElementById("deck-save");
+    const loadBtn = document.getElementById("deck-load");
+    if (saveBtn && !saveBtn.dataset.wired) {
+      saveBtn.dataset.wired = "1";
+      saveBtn.addEventListener("click", function () {
+        if (!getDeckTotal()) { alert(dt("deck.empty") || "牌組是空的"); return; }
+        const name = prompt(dt("deck.saveName") || "牌組名稱", "牌組 " + new Date().toLocaleDateString());
+        if (!name) return;
+        const arr = list();
+        arr.push({ name: name, at: Date.now(), deck: JSON.parse(JSON.stringify(deck)), rush: JSON.parse(JSON.stringify(rush || {})) });
+        while (arr.length > 40) arr.shift();
+        localStorage.setItem(KEY, JSON.stringify(arr));
+        alert("已儲存：" + name);
+      });
+    }
+    if (loadBtn && !loadBtn.dataset.wired) {
+      loadBtn.dataset.wired = "1";
+      loadBtn.addEventListener("click", function () {
+        const arr = list();
+        if (!arr.length) { alert("未有儲存嘅牌組"); return; }
+        const names = arr.map(function (x, i) { return (i + 1) + ". " + x.name; }).join("\n");
+        const pick = prompt("輸入編號載入：\n" + names, String(arr.length));
+        const idx = parseInt(pick, 10) - 1;
+        if (!(idx >= 0 && idx < arr.length)) return;
+        Object.keys(deck).forEach(function (k) { delete deck[k]; });
+        Object.assign(deck, arr[idx].deck || {});
+        if (typeof rush !== "undefined" && rush) {
+          Object.keys(rush).forEach(function (k) { delete rush[k]; });
+          Object.assign(rush, arr[idx].rush || {});
+        }
+        renderDeck();
+        try { saveCurrent(); } catch (e) {}
+      });
+    }
+  }
+  document.addEventListener("DOMContentLoaded", wire);
+  setTimeout(wire, 800);
+})();
