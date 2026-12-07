@@ -11834,6 +11834,8 @@ init().catch((err) => {
   window.renderSavedDecks = function () {
     const box = document.getElementById("saved-decks");
     if (!box) return;
+    const row = document.getElementById("deck-clear") && document.getElementById("deck-clear").closest("div");
+    if (row && row.nextElementSibling !== box) row.after(box);
     const arr = list();
     if (!arr.length) { box.innerHTML = '<p class="text-xs text-slate-400">未有儲存嘅牌組</p>'; return; }
     box.innerHTML = '<p class="text-xs text-slate-500 mb-1">已儲存（' + arr.length + '）</p>' + arr.map(function (x, i) {
