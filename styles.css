@@ -2369,3 +2369,8 @@ body.has-guide-callout .duel-guide {
   body { overflow-x: hidden; }
   .quick-row { overflow-x: auto; }
 }
+
+/* hide-visual-chip */
+@media (max-width: 640px) {
+  [data-deck-style="visual"] { display: none !important; }
+}

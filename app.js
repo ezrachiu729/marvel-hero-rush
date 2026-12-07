@@ -11868,3 +11868,6 @@ init().catch((err) => {
   document.addEventListener("click", function (e) { if (e.target.closest('[data-screen="builder"]')) setTimeout(wireWhen, 50); });
   setInterval(wireWhen, 1500);
 })();
+
+// mobileDeckList
+(function(){ if(typeof window==="undefined") return; function go(){ if(window.innerWidth>640) return; try{ if(deckStyle==="visual"){ deckStyle="list"; renderDeck(); } }catch(e){} } document.addEventListener("DOMContentLoaded",go); setTimeout(go,700); })();
