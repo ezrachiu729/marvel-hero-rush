@@ -2337,3 +2337,35 @@ body.has-guide-callout .duel-guide {
   .duel-guide { font-size: 12px !important; line-height: 1.45; padding: 8px 10px !important; }
   .duel-dock button, .duel-dock .btn { font-size: 12px !important; }
 }
+
+/* order mobile */
+@media (max-width: 560px) {
+  .order-mat { width: min(94vw, 780px) !important; max-height: 88vh; padding: 10px 10px !important; gap: 6px; }
+  .order-center { gap: 6px; }
+  .order-center .order-heading { font-size: 15px !important; }
+  .order-center p { font-size: 12px !important; line-height: 1.45; margin: 2px 0; }
+  .order-center .order-row { flex-wrap: wrap !important; justify-content: center !important; gap: 8px !important; width: 100%; }
+  .order-center .order-row .primary-btn, .order-center .order-row .ghost-btn {
+    flex: 1 1 28% !important; min-width: 0 !important; padding: 9px 6px !important; font-size: 14px !important;
+  }
+  .order-hands { min-height: 44px; }
+  .ohand { width: 26px !important; height: 38px !important; }
+}
+
+/* order mobile v2 */
+@media (max-width: 560px) {
+  .order-mat, .order-center, .order-row { max-width: 100% !important; box-sizing: border-box !important; }
+  .order-center .order-row { display: flex !important; flex-wrap: nowrap !important; gap: 6px !important; }
+  .order-center .order-row > button {
+    flex: 1 1 0 !important; width: auto !important; min-width: 0 !important; max-width: none !important;
+    padding: 9px 4px !important; font-size: 13px !important; white-space: nowrap !important;
+  }
+  .order-hands .ohand { width: 22px !important; height: 34px !important; }
+}
+
+/* builder-mobile */
+@media (max-width: 1024px) {
+  #deck-panel { height: auto !important; max-height: none !important; overflow: visible !important; }
+  body { overflow-x: hidden; }
+  .quick-row { overflow-x: auto; }
+}

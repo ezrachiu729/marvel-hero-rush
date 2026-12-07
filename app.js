@@ -7866,8 +7866,7 @@ function chooseOrderSeat(which) {
 }
 
 function orderSpinMarkup(method) {
-  const faces = method === "dice" ? ["⚀", "⚂", "⚄"] : ["✊", "✌️", "✋"];
-  return `<span class="order-anim" aria-hidden="true">${faces.map((face, index) => `<span class="order-anim-face" style="animation-delay:${(index * 0.34).toFixed(2)}s">${face}</span>`).join("")}</span>`;
+  return "";
 }
 
 
@@ -11710,5 +11709,74 @@ init().catch((err) => {
       el.style.setProperty("margin-right", "0", "important");
     });
   }
-  setInterval(clamp, 400);
+  function clampOrder() {
+    if (window.innerWidth > 600) return;
+    document.querySelectorAll(".order-mat").forEach(function (m) {
+      m.style.setProperty("width", "94vw", "important");
+      m.style.setProperty("max-width", "94vw", "important");
+      m.style.setProperty("box-sizing", "border-box", "important");
+    });
+    document.querySelectorAll(".order-row").forEach(function (r) {
+      r.style.setProperty("display", "flex", "important");
+      r.style.setProperty("flex-wrap", "nowrap", "important");
+      r.style.setProperty("gap", "6px", "important");
+      r.style.setProperty("width", "100%", "important");
+      r.querySelectorAll("button").forEach(function (b) {
+        b.style.setProperty("flex", "1 1 0", "important");
+        b.style.setProperty("min-width", "0", "important");
+        b.style.setProperty("width", "auto", "important");
+        b.style.setProperty("padding", "9px 4px", "important");
+        b.style.setProperty("font-size", "13px", "important");
+        b.style.setProperty("white-space", "nowrap", "important");
+      });
+    });
+  }
+  setInterval(function () { clamp(); clampOrder(); }, 400);
+})();
+
+// askClampObserver
+(function () {
+  if (typeof window === "undefined" || !document.body) return;
+  function fix() {
+    if (window.innerWidth > 600) return;
+    var vw = window.innerWidth;
+    document.querySelectorAll(".order-mat").forEach(function (m) {
+      m.style.setProperty("width", (vw - 24) + "px", "important");
+      m.style.setProperty("max-width", (vw - 24) + "px", "important");
+      m.style.setProperty("box-sizing", "border-box", "important");
+    });
+    document.querySelectorAll(".order-row").forEach(function (r) {
+      r.style.setProperty("display", "grid", "important");
+      r.style.setProperty("grid-template-columns", "1fr 1fr 1fr", "important");
+      r.style.setProperty("gap", "6px", "important");
+      r.style.setProperty("width", "100%", "important");
+      r.querySelectorAll("button").forEach(function (b) {
+        b.style.setProperty("width", "100%", "important");
+        b.style.setProperty("min-width", "0", "important");
+        b.style.setProperty("padding", "9px 4px", "important");
+        b.style.setProperty("font-size", "13px", "important");
+      });
+    });
+  }
+  new MutationObserver(fix).observe(document.body, { childList: true, subtree: true });
+  window.addEventListener("resize", fix);
+  setTimeout(fix, 500);
+})();
+
+// clear current deck
+(function () {
+  function wire() {
+    const btn = document.getElementById("deck-clear");
+    if (!btn || btn.dataset.wired) return;
+    btn.dataset.wired = "1";
+    btn.addEventListener("click", function () {
+      if (!confirm(dt("alert.clear"))) return;
+      Object.keys(deck).forEach(function (k) { delete deck[k]; });
+      if (typeof rush !== "undefined" && rush) Object.keys(rush).forEach(function (k) { delete rush[k]; });
+      renderDeck();
+      try { saveCurrent(); } catch (e) {}
+    });
+  }
+  document.addEventListener("DOMContentLoaded", wire);
+  setTimeout(wire, 800);
 })();
