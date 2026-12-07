@@ -11799,6 +11799,7 @@ init().catch((err) => {
         while (arr.length > 40) arr.shift();
         localStorage.setItem(KEY, JSON.stringify(arr));
         alert("已儲存：" + name);
+        try { if (window.renderSavedDecks) window.renderSavedDecks(); } catch (e) {}
       });
     }
     if (loadBtn && !loadBtn.dataset.wired) {
@@ -11823,4 +11824,45 @@ init().catch((err) => {
   }
   document.addEventListener("DOMContentLoaded", wire);
   setTimeout(wire, 800);
+})();
+
+// saved decks list UI
+(function () {
+  const KEY = "mhr_saved_decks";
+  function list() { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (e) { return []; } }
+  function put(arr) { localStorage.setItem(KEY, JSON.stringify(arr)); }
+  window.renderSavedDecks = function () {
+    const box = document.getElementById("saved-decks");
+    if (!box) return;
+    const arr = list();
+    if (!arr.length) { box.innerHTML = '<p class="text-xs text-slate-400">未有儲存嘅牌組</p>'; return; }
+    box.innerHTML = '<p class="text-xs text-slate-500 mb-1">已儲存（' + arr.length + '）</p>' + arr.map(function (x, i) {
+      return '<div class="flex items-center justify-between gap-2 py-1 border-b border-slate-100">' +
+        '<button class="text-left flex-1 truncate text-slate-700" data-sd-load="' + i + '">' + (x.name || ("牌組" + (i + 1))) + '</button>' +
+        '<button class="text-xs text-sky-600" data-sd-rename="' + i + '">改名</button>' +
+        '<button class="text-xs text-rose-600" data-sd-del="' + i + '">刪除</button>' +
+        '</div>';
+    }).join("");
+  };
+  document.addEventListener("click", function (ev) {
+    const el = ev.target.closest("[data-sd-load],[data-sd-rename],[data-sd-del]");
+    if (!el) return;
+    const arr = list();
+    if (el.dataset.sdLoad) {
+      const it = arr[+el.dataset.sdLoad]; if (!it) return;
+      Object.keys(deck).forEach(function (k) { delete deck[k]; });
+      Object.assign(deck, it.deck || {});
+      if (typeof rush !== "undefined" && rush) { Object.keys(rush).forEach(function (k) { delete rush[k]; }); Object.assign(rush, it.rush || {}); }
+      renderDeck(); try { saveCurrent(); } catch (e) {} renderSavedDecks();
+    } else if (el.dataset.sdRename) {
+      const i = +el.dataset.sdRename; const it = arr[i]; if (!it) return;
+      const n = prompt("新名稱", it.name); if (!n) return; it.name = n; put(arr); renderSavedDecks();
+    } else if (el.dataset.sdDel) {
+      const i = +el.dataset.sdDel; if (!confirm("刪除？")) return; arr.splice(i, 1); put(arr); renderSavedDecks();
+    }
+  });
+  const wireWhen = function () { if (document.getElementById("saved-decks")) window.renderSavedDecks(); };
+  document.addEventListener("DOMContentLoaded", wireWhen);
+  document.addEventListener("click", function (e) { if (e.target.closest('[data-screen="builder"]')) setTimeout(wireWhen, 50); });
+  setInterval(wireWhen, 1500);
 })();
