@@ -76,8 +76,10 @@ function startReplayView() {
 
 function closeReplayView() {
   if (!duel?.replay) return;
+  const saved = duel.replay.saved;
   clearTimeout(duel.replay.timer);
   duel.replay = null;
+  if (saved) { duel = null; screen = "duel"; applyScreen(); }
   renderDuel();
 }
 
@@ -2068,6 +2070,11 @@ const DUEL_TEXT = {
   replayPlay: { zh: "播放", tw: "播放", en: "Play" },
   replayPause: { zh: "暫停", tw: "暫停", en: "Pause" },
   replayClose: { zh: "關閉重播", tw: "關閉重播", en: "Close replay" },
+  undoTitle: { zh: "復原功能", tw: "復原功能", en: "Undo" },
+  undoOn: { zh: "開", tw: "開", en: "On" },
+  undoOff: { zh: "關", tw: "關", en: "Off" },
+  undoDepthLabel: { zh: "可復原步數", tw: "可復原步數", en: "Undo steps" },
+  replayOpen: { zh: "看對局重播", tw: "看對局重播", en: "Watch replay" },
   time10: { zh: "10 分钟", tw: "10 分鐘", en: "10 min" },
   time20: { zh: "20 分钟", tw: "20 分鐘", en: "20 min" },
   time40: { zh: "40 分钟", tw: "40 分鐘", en: "40 min" },
@@ -8183,7 +8190,7 @@ function demoBotTick() {
   if (duel.phase === "over") {
     duelLog(dt("demoOver") || "示範完成");
     renderDuel();
-    document.title = "DEMO-DONE F" + replayFrames.length;
+    document.title = "DEMO-DONE";
 
     clearInterval(duelDemoTimer);
     return;
@@ -9379,6 +9386,97 @@ function phaseTrack() {
   return `<div class="phase-track">${["START", "DRAW", "ACTION", "BATTLE", "COUNTER", "END"].map((name) => `<span class="${name === current ? "is-on" : ""}">${name}</span>`).join("")}</div>`;
 }
 
+function undoOn() {
+  try { return localStorage.getItem("mhr_undo_on") !== "0"; } catch (error) { return true; }
+}
+function undoDepth() {
+  try {
+    const n = Number(localStorage.getItem("mhr_undo_depth") || 12);
+    return [1, 5, 12, 30].includes(n) ? n : 12;
+  } catch (error) { return 12; }
+}
+function undoMarkup() {
+  const on = undoOn();
+  const chips = [`<button type="button" class="ghost-btn chip${on ? " is-on" : ""}" data-undo-on="1">${escapeHtml(dt("undoOn"))}</button>`, `<button type="button" class="ghost-btn chip${on ? "" : " is-on"}" data-undo-on="0">${escapeHtml(dt("undoOff"))}</button>`].join("");
+  const depthChips = [1, 5, 12, 30].map((n) => `<button type="button" class="ghost-btn chip${undoDepth() === n ? " is-on" : ""}" data-undo-depth="${n}">${n}</button>`).join("");
+  return `<div class="duel-levels"><span class="duel-levels-label">${escapeHtml(dt("undoTitle"))}</span>${chips}</div><div class="duel-levels"><span class="duel-levels-label">${escapeHtml(dt("undoDepthLabel"))}</span>${depthChips}</div>`;
+}
+
+const REPLAY_DB = "mhr_replays";
+const REPLAY_STORE = "replays";
+function replayDbOpen() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") { reject(new Error("no indexeddb")); return; }
+    const req = indexedDB.open(REPLAY_DB, 1);
+    req.onupgradeneeded = () => { const db = req.result; if (!db.objectStoreNames.contains(REPLAY_STORE)) db.createObjectStore(REPLAY_STORE, { keyPath: "id" }); };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+function replayDbWrite(mode, action) {
+  return replayDbOpen().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction(REPLAY_STORE, mode);
+    const out = action(tx.objectStore(REPLAY_STORE));
+    tx.oncomplete = () => { db.close(); resolve(out); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
+  }));
+}
+function slimReplayFrames(frames) {
+  const cap = 160;
+  if (frames.length <= cap) return frames;
+  const step = Math.ceil(frames.length / cap);
+  const out = frames.filter((f, i) => i % step === 0 || i === frames.length - 1);
+  return out.slice(-cap);
+}
+async function saveReplayRecord(id, meta) {
+  try {
+    const frames = slimReplayFrames(replayFrames);
+    if (frames.length < 2) return false;
+    await replayDbWrite("readwrite", (store) => store.put({ id, at: meta.at, mode: meta.mode, winner: meta.winner, frames, savedAt: Date.now() }));
+    const all = await listReplayRecords();
+    const drop = all.slice(10).map((row) => row.id);
+    if (drop.length) await replayDbWrite("readwrite", (store) => { drop.forEach((key) => store.delete(key)); });
+    return true;
+  } catch (error) { return false; }
+}
+async function loadReplayRecord(id) {
+  try {
+    const db = await replayDbOpen();
+    const rec = await new Promise((resolve, reject) => {
+      const tx = db.transaction(REPLAY_STORE, "readonly");
+      const req = tx.objectStore(REPLAY_STORE).get(id);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => db.close();
+    });
+    return rec || null;
+  } catch (error) { return null; }
+}
+async function listReplayRecords() {
+  try {
+    const db = await replayDbOpen();
+    const rows = await new Promise((resolve, reject) => {
+      const tx = db.transaction(REPLAY_STORE, "readonly");
+      const req = tx.objectStore(REPLAY_STORE).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => db.close();
+    });
+    return rows.sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+  } catch (error) { return []; }
+}
+async function openSavedReplay(id) {
+  const rec = await loadReplayRecord(id);
+  if (!rec || !rec.frames || rec.frames.length < 2) return;
+  const last = rec.frames[rec.frames.length - 1];
+  duel = duelSnapshot(last);
+  duel.recorded = true;
+  duel.replay = { frames: rec.frames, at: 0, playing: false, speed: 1200, timer: null, saved: true };
+  screen = "duel";
+  applyScreen();
+  renderDuel();
+}
+
 function duelBook() {
   try {
     const raw = JSON.parse(localStorage.getItem("mhr_duel_record") || "null");
@@ -9400,13 +9498,16 @@ function noteDuelResult() {
   else book.pvp.p2 += 1;
   const when = new Date();
   const stamp = `${String(when.getMonth() + 1).padStart(2, "0")}-${String(when.getDate()).padStart(2, "0")} ${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`;
+  const replayId = "r" + Date.now().toString(36);
   book.rows.unshift({
     at: stamp,
     mode,
     winner: playerName(duel.winner),
+    replayId,
   });
   book.rows = book.rows.slice(0, 12);
   localStorage.setItem("mhr_duel_record", JSON.stringify(book));
+  saveReplayRecord(replayId, { at: stamp, mode, winner: playerName(duel.winner) });
 }
 
 function bytesToB64(bytes) {
@@ -9493,7 +9594,7 @@ window.mhrSeed = {
 function duelStatsMarkup() {
   const book = duelBook();
   const rows = book.rows.length
-    ? book.rows.map((row) => `<li>${escapeHtml(dt("recordLine", { when: row.at, mode: row.mode === "bot" ? dt("vsBot") : dt("vsHuman"), winner: row.winner }))}</li>`).join("")
+    ? book.rows.map((row) => `<li>${escapeHtml(dt("recordLine", { when: row.at, mode: row.mode === "bot" ? dt("vsBot") : dt("vsHuman"), winner: row.winner }))}${row.replayId ? ` <button type="button" class="ghost-btn chip" data-replay-open="${escapeHtml(row.replayId)}">${escapeHtml(dt("replayOpen"))}</button>` : ""}</li>`).join("")
     : `<li>${escapeHtml(dt("noRecord"))}</li>`;
   return `<div class="duel-stats"><b>${escapeHtml(dt("stats"))}</b><p>${escapeHtml(dt("botScore", book.bot))} · ${escapeHtml(dt("pvpScore", { a: book.pvp.p1, b: book.pvp.p2 }))}</p><ul>${rows}</ul></div>`;
 }
@@ -9935,7 +10036,7 @@ function timeChoices() {
 
 function playChoices() {
   const sides = ["bot", "pvp"].map((side) => `<button type="button" class="ghost-btn${playSide === side ? " is-on" : ""}" data-duel-side="${side}">${dt(side === "bot" ? "vsBot" : "vsHuman")}</button>`).join("");
-  return `<div class="duel-times">${sides}</div>${aiLevelMarkup()}${botPaceMarkup()}`;
+  return `<div class="duel-times">${sides}</div>${aiLevelMarkup()}${botPaceMarkup()}${undoMarkup()}`;
 }
 
 function guideTipKey() {
@@ -10186,11 +10287,11 @@ function duelSnapshot(state) {
 }
 
 function rememberSandbox(event) {
-  if (!duel) return;
+  if (!duel || !undoOn()) return;
   const button = event?.target?.closest?.("button");
   if (button?.dataset.duelUndo != null || button?.dataset.lang || button?.dataset.duelLeave != null || button?.dataset.duelStart != null || button?.dataset.duelGuideOff != null) return;
   sandboxPast.push(duelSnapshot(duel));
-  while (sandboxPast.length > 1) sandboxPast.shift();
+  while (sandboxPast.length > undoDepth()) sandboxPast.shift();
 }
 
 function rewindRecord(rewind) {
@@ -10721,7 +10822,7 @@ function renderDuel() {
       <div class="duel-side-foot">
         ${duel.guide && duel.guideOff ? `<button type="button" class="ghost-btn guide-reopen" data-duel-guide-on="1">${dt("guideOpen")}</button>` : ""}
         <button type="button" class="ghost-btn" data-duel-leave="1">${dt("back")}</button>
-        <button type="button" class="ghost-btn" data-duel-undo="1" ${sandboxPast.length ? "" : "disabled"}>${dt("undo")}</button>
+        <button type="button" class="ghost-btn" data-duel-undo="1" ${sandboxPast.length && undoOn() ? "" : "disabled"}>${dt("undo")}</button>
         ${duel.winner === null && !duel.draw ? `<button type="button" class="ghost-btn" data-duel-concede="1">${dt("concede")}</button>` : ""}
         <button type="button" class="ghost-btn" data-duel-start="menu" data-duel-replay="1" data-duel-mode="${duel.mode || "pvp"}"${duel.guide ? " data-duel-guide=\"1\"" : ""}>${dt("again")}</button>
         ${(duel.winner !== null || duel.draw) && replayFrames.length > 2 ? `<button type="button" class="ghost-btn" data-replay-view="1">${dt("replayBtn")}</button>` : ""}
@@ -10869,6 +10970,9 @@ function onDuelClick(event) {
   }
   if (duel?.replay && !button.dataset.rpAction) return;
   if (button.dataset.replayView != null) { startReplayView(); return; }
+  if (button.dataset.replayOpen) { openSavedReplay(button.dataset.replayOpen); return; }
+  if (button.dataset.undoOn != null && !duel) { try { localStorage.setItem("mhr_undo_on", button.dataset.undoOn === "0" ? "0" : "1"); } catch (error) {} renderDuel(); return; }
+  if (button.dataset.undoDepth && !duel) { const n = Number(button.dataset.undoDepth); if ([1, 5, 12, 30].includes(n)) { try { localStorage.setItem("mhr_undo_depth", String(n)); } catch (error) {} renderDuel(); return; } }
   if (button.dataset.rpAction) { replayControl(button.dataset.rpAction); return; }
   if (button.dataset.duelLeave != null) {
     clearTimeout(duel?.botTimer);
