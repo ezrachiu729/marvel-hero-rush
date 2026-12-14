@@ -2374,3 +2374,9 @@ body.has-guide-callout .duel-guide {
 @media (max-width: 640px) {
   [data-deck-style="visual"] { display: none !important; }
 }
+
+/* duel replay bar */
+.replay-bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:16px;background:rgba(16,12,20,.94);border:1px solid rgba(255,255,255,.14);box-shadow:0 12px 40px rgba(0,0,0,.5);max-width:calc(100vw - 24px);flex-wrap:wrap;justify-content:center}
+.replay-bar input[type=range]{width:min(260px,40vw)}
+.replay-bar .replay-count{font-variant-numeric:tabular-nums;color:#c9cde0;font-size:13px}
+@media (max-width:560px){.replay-bar{gap:6px;padding:8px 10px;bottom:10px}.replay-bar input[type=range]{width:38vw}}

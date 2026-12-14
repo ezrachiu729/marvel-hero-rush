@@ -37,7 +37,123 @@ let useFileState = false;
 let stateReady = false;
 const traitZh = new Map();
 
-const BOT_PACE_MS = 480; // 統一節奏：bot 每個行動與效果決策都用中速
+const BOT_PACES = { slow: 1350, normal: 850, fast: 420 };
+function botPaceSetting() {
+  try { const v = localStorage.getItem("mhr_bot_pace"); if (v && BOT_PACES[v]) return v; } catch (error) {}
+  return "normal";
+}
+function botPaceMs() { return BOT_PACES[botPaceSetting()]; }
+
+let replayFrames = [];
+let replaySig = "";
+let replayBusy = false;
+
+function replayFrameSig(f) {
+  const players = (f.players || []).map((pl) => [pl?.library?.length ?? 0, pl?.hand?.length ?? 0, pl?.retreat?.length ?? 0, pl?.void?.length ?? 0, pl?.base?.length ?? 0].join("."));
+  return [f.serial, f.phase, f.turn, f.winner, f.calls, f.deployed ? 1 : 0, f.arranged ? 1 : 0, f.log?.length ?? 0, players.join("/")].join("|");
+}
+
+function captureReplayFrame() {
+  if (!duel || replayBusy || duel.replay || duel.mctsDepth) return;
+  const f = duelSnapshot(duel);
+  delete f.replay;
+  delete f.botReplay;
+  const sig = replayFrameSig(f);
+  if (sig === replaySig) return;
+  replaySig = sig;
+  replayFrames.push(f);
+  if (replayFrames.length > 900) replayFrames.shift();
+}
+
+function startReplayView() {
+  if (!duel || replayFrames.length < 2) return;
+  clearTimeout(duel.botTimer);
+  stopBotReplay();
+  const frames = replayFrames.slice();
+  duel.replay = { frames, at: 0, playing: false, speed: 1200, timer: null };
+  renderDuel();
+}
+
+function closeReplayView() {
+  if (!duel?.replay) return;
+  clearTimeout(duel.replay.timer);
+  duel.replay = null;
+  renderDuel();
+}
+
+function replayAt(value) {
+  const r = duel?.replay;
+  if (!r) return;
+  r.at = Math.max(0, Math.min(r.frames.length - 1, value));
+  renderDuel();
+}
+
+function replayStep(delta) {
+  const r = duel?.replay;
+  if (!r) return;
+  r.playing = false;
+  clearTimeout(r.timer);
+  replayAt(r.at + delta);
+}
+
+function replayTick() {
+  const r = duel?.replay;
+  if (!r || !r.playing) return;
+  r.timer = setTimeout(() => {
+    if (!duel?.replay || !r.playing) return;
+    if (r.at >= r.frames.length - 1) { r.playing = false; renderDuel(); return; }
+    r.at += 1;
+    renderDuel();
+  }, r.speed);
+}
+
+function replayTogglePlay() {
+  const r = duel?.replay;
+  if (!r) return;
+  r.playing = !r.playing;
+  clearTimeout(r.timer);
+  if (r.playing) {
+    if (r.at >= r.frames.length - 1) r.at = 0;
+    replayTick();
+  }
+  renderDuel();
+}
+
+function replayControl(action) {
+  const r = duel?.replay;
+  if (!r) return;
+  if (action === "first") replayAt(0);
+  else if (action === "prev") replayStep(-1);
+  else if (action === "next") replayStep(1);
+  else if (action === "last") replayAt(r.frames.length - 1);
+  else if (action === "toggle") replayTogglePlay();
+  else if (action === "close") closeReplayView();
+}
+
+function renderReplayView() {
+  const r = duel?.replay;
+  const root = $("duel-view");
+  if (!r || !root) return;
+  const frame = r.frames[Math.max(0, Math.min(r.at, r.frames.length - 1))];
+  const live = duel;
+  replayBusy = true;
+  duel = duelSnapshot(frame);
+  try { renderDuel(); } finally { duel = live; replayBusy = false; }
+  const bar = document.createElement("div");
+  bar.className = "replay-bar";
+  bar.innerHTML = `<button type="button" class="ghost-btn" data-rp-action="first" aria-label="first">⏮</button>
+    <button type="button" class="ghost-btn" data-rp-action="prev" aria-label="prev">◀</button>
+    <button type="button" class="primary-btn" data-rp-action="toggle">${r.playing ? escapeHtml(dt("replayPause")) : escapeHtml(dt("replayPlay"))}</button>
+    <button type="button" class="ghost-btn" data-rp-action="next" aria-label="next">▶</button>
+    <button type="button" class="ghost-btn" data-rp-action="last" aria-label="last">⏭</button>
+    <input type="range" min="0" max="${r.frames.length - 1}" value="${r.at}" step="1" data-rp-seek="1" aria-label="${escapeHtml(dt("replayBtn"))}">
+    <span class="replay-count">${r.at + 1}/${r.frames.length}</span>
+    <button type="button" class="ghost-btn" data-rp-action="close">${escapeHtml(dt("replayClose"))}</button>`;
+  root.appendChild(bar);
+  const seek = bar.querySelector("[data-rp-seek]");
+  if (seek) seek.addEventListener("input", () => { if (duel?.replay) replayAt(Number(seek.value)); });
+}
+
 const TYPE_ZH = { TRIG: "触发", AUTO: "常驻", ACTI: "起动", COUNTER: "应对", UNIQUE: "唯一" };
 const ZONE_ZH = { FIELD: "场上", HAND: "手牌", BATTLE: "战区", RETREAT: "撤退", BASE: "基地", WING: "侧翼" };
 const UI = {
@@ -1944,6 +2060,14 @@ const DUEL_TEXT = {
   botHard: { zh: "困难", tw: "困難", en: "Hard" },
   botAutoNote: { zh: "依你的战绩自动选：{level}（机器人 {w} 胜 {l} 负）", tw: "依你的戰績自動選：{level}（機器人 {w} 勝 {l} 負）", en: "Auto by your record: {level} (bot {w}W {l}L)" },
   botLevelNote: { zh: "已对战 {n} 局（胜率会影响自动难度）", tw: "已對戰 {n} 局（勝率會影響自動難度）", en: "{n} matches played (your rate drives Auto)" },
+  botPace: { zh: "出牌速度", tw: "出牌速度", en: "Bot speed" },
+  paceSlow: { zh: "慢", tw: "慢", en: "Slow" },
+  paceNormal: { zh: "中", tw: "中", en: "Normal" },
+  paceFast: { zh: "快", tw: "快", en: "Fast" },
+  replayBtn: { zh: "重播", tw: "重播", en: "Replay" },
+  replayPlay: { zh: "播放", tw: "播放", en: "Play" },
+  replayPause: { zh: "暫停", tw: "暫停", en: "Pause" },
+  replayClose: { zh: "關閉重播", tw: "關閉重播", en: "Close replay" },
   time10: { zh: "10 分钟", tw: "10 分鐘", en: "10 min" },
   time20: { zh: "20 分钟", tw: "20 分鐘", en: "20 min" },
   time40: { zh: "40 分钟", tw: "40 分鐘", en: "40 min" },
@@ -4599,7 +4723,7 @@ function scheduleBotFxPick(kind, index) {
     if (!duel.pending.options || !duel.pending.options[index]) return;
     pickFx(index);
     renderDuel();
-  }, BOT_PACE_MS);
+  }, botPaceMs());
 }
 
 function askOptions(job, options) {
@@ -7612,6 +7736,8 @@ function duelLog(text) {
 }
 
 function startDuel(source, mode, guide, packs, seedOverride) {
+  replayFrames = [];
+  replaySig = "";
   const guided = !!guide;
   const versusBot = mode === "bot" || guided;
   sandboxPast = [];
@@ -8056,7 +8182,9 @@ function demoBotTick() {
   }
   if (duel.phase === "over") {
     duelLog(dt("demoOver") || "示範完成");
-    document.title = "DEMO-DONE";
+    renderDuel();
+    document.title = "DEMO-DONE F" + replayFrames.length;
+
     clearInterval(duelDemoTimer);
     return;
   }
@@ -8077,7 +8205,7 @@ function startBotReplay(items) {
   const keep = items.filter((line) => /發動|效果|抽|捨棄|攻擊|撤退|召喚|蓋放|破綻|勝|敗/.test(line)).slice(0, 12);
   if (!duel || !keep.length) return;
   stopBotReplay(true);
-  duel.botReplay = { items: keep, at: 0, speed: 700, paused: false, timer: null };
+  duel.botReplay = { items: keep, at: 0, speed: botPaceMs(), paused: false, timer: null };
   showBotReplayStep();
 }
 
@@ -9397,6 +9525,12 @@ function botDifficulty() {
   return "hard";
 }
 
+function botPaceMarkup() {
+  const cur = botPaceSetting();
+  const chips = ["slow", "normal", "fast"].map((k) => `<button type="button" class="ghost-btn chip${cur === k ? " is-on" : ""}" data-bot-pace="${k}">${escapeHtml(dt(k === "slow" ? "paceSlow" : k === "fast" ? "paceFast" : "paceNormal"))}</button>`).join("");
+  return `<div class="duel-levels"><span class="duel-levels-label">${escapeHtml(dt("botPace"))}</span>${chips}</div>`;
+}
+
 function aiLevelMarkup() {
   const chips = BOT_LEVELS.map((level) => `<button type="button" class="ghost-btn chip${aiLevel === level ? " is-on" : ""}" data-bot-level="${level}">${escapeHtml(aiLevelName(level))}</button>`).join("");
   const book = duelBook();
@@ -9741,7 +9875,7 @@ function queueBot() {
     if (duel.botSame >= 6) botUnstick();
     else botAct();
     renderDuel();
-  }, BOT_PACE_MS);
+  }, botPaceMs());
 }
 
 function actionRemains() {
@@ -9801,7 +9935,7 @@ function timeChoices() {
 
 function playChoices() {
   const sides = ["bot", "pvp"].map((side) => `<button type="button" class="ghost-btn${playSide === side ? " is-on" : ""}" data-duel-side="${side}">${dt(side === "bot" ? "vsBot" : "vsHuman")}</button>`).join("");
-  return `<div class="duel-times">${sides}</div>${aiLevelMarkup()}`;
+  return `<div class="duel-times">${sides}</div>${aiLevelMarkup()}${botPaceMarkup()}`;
 }
 
 function guideTipKey() {
@@ -10515,6 +10649,8 @@ function startOrderCountdown() {
 function renderDuel() {
   const root = $("duel-view");
   if (!root) return;
+  if (duel?.replay && !replayBusy) { renderReplayView(); return; }
+  if (!replayBusy) { try { captureReplayFrame(); } catch (e) { /* replay is best-effort */ } }
   if (!duel) {
     if (!/\.github\.io$/i.test(location.hostname)) setTimeout(() => loadPvpBoard(false), 0);
     root.innerHTML = `<div class="duel-mat is-menu"><div class="duel-menu">
@@ -10539,8 +10675,7 @@ function renderDuel() {
     return;
   }
   syncClock();
-  settleFlow();
-  noteDuelResult();
+  if (!replayBusy) { settleFlow(); noteDuelResult(); }
   const bottom = duel.mode === "bot" ? 0 : actingIndex();
   const top = 1 - bottom;
   const whoIndex = duel.handoffNext === "mulligan" ? 1 : (duel.opening && duel.serial === 1 ? duel.turn : 1 - duel.turn);
@@ -10589,13 +10724,14 @@ function renderDuel() {
         <button type="button" class="ghost-btn" data-duel-undo="1" ${sandboxPast.length ? "" : "disabled"}>${dt("undo")}</button>
         ${duel.winner === null && !duel.draw ? `<button type="button" class="ghost-btn" data-duel-concede="1">${dt("concede")}</button>` : ""}
         <button type="button" class="ghost-btn" data-duel-start="menu" data-duel-replay="1" data-duel-mode="${duel.mode || "pvp"}"${duel.guide ? " data-duel-guide=\"1\"" : ""}>${dt("again")}</button>
+        ${(duel.winner !== null || duel.draw) && replayFrames.length > 2 ? `<button type="button" class="ghost-btn" data-replay-view="1">${dt("replayBtn")}</button>` : ""}
       </div>
     </aside>
     ${effectAskMarkup()}
     ${cover}
   </div>`);
   markGuideTarget();
-  queueBot();
+  if (!replayBusy) queueBot();
 }
 
 function actionButtons() {
@@ -10731,6 +10867,9 @@ function onDuelClick(event) {
     undoSandbox();
     return;
   }
+  if (duel?.replay && !button.dataset.rpAction) return;
+  if (button.dataset.replayView != null) { startReplayView(); return; }
+  if (button.dataset.rpAction) { replayControl(button.dataset.rpAction); return; }
   if (button.dataset.duelLeave != null) {
     clearTimeout(duel?.botTimer);
     const inMatch = !!duel;
@@ -10759,6 +10898,13 @@ function onDuelClick(event) {
     if (![0, 10, 20, 40].includes(minutes)) return;
     matchMinutes = minutes;
     localStorage.setItem("mhr_duel_minutes", String(minutes));
+    renderDuel();
+    return;
+  }
+  if (button.dataset.botPace && !duel) {
+    const pace = button.dataset.botPace;
+    if (!BOT_PACES[pace]) return;
+    try { localStorage.setItem("mhr_bot_pace", pace); } catch (error) { /* applies next duel */ }
     renderDuel();
     return;
   }
