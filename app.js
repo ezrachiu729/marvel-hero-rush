@@ -11900,7 +11900,7 @@ function bindEvents() {
 }
 
 async function init() {
-  const response = await fetch("cards.json");
+  const response = await fetch("cards.json?v=20261215a");
   if (!response.ok) throw new Error(t("alert.loadCards"));
   cards = await response.json();
   cardById = new Map(cards.map((c) => [c.id, c]));
