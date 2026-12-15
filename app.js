@@ -2314,6 +2314,8 @@ const DUEL_TEXT = {
   fxLock: { zh: "{card}：{target} 本回合不能移动。", tw: "{card}：{target} 本回合不能移動。", en: "{card}: {target} cannot move this turn." },
   fxAssault: { zh: "{card} 本回合获得强袭。攻击战胜时，同时击中一次破绽。", tw: "{card} 本回合獲得強襲。攻擊戰勝時，同時擊中一次破綻。", en: "{card} gets Assault this turn. Winning a fight also hits a weakness." },
   fxBonus: { zh: "{card} 本回合可以再攻击一次，而且只能攻击角色。", tw: "{card} 本回合可以再攻擊一次，而且只能攻擊角色。", en: "{card} may attack once more this turn, and only a character." },
+  fxBonusAny: { zh: "{card} 本回合可以再攻击一次。", tw: "{card} 本回合可以再攻擊一次。", en: "{card} may attack once more this turn." },
+  fxActiAgain: { zh: "{card}：{target} 的【ACTI】效果本回合可以多发动一次。", tw: "{card}：{target} 的【ACTI】效果本回合可以多發動一次。", en: "{card}: {target}'s ACTI effect may be used 1 more time this turn." },
   fxAttach: { zh: "{card}：附着到 {target}。", tw: "{card}：附著到 {target}。", en: "{card}: attach to {target}." },
   fxRange: { zh: "{card}：{target} 攻击距离 {n}。", tw: "{card}：{target} 攻擊距離 {n}。", en: "{card}: {target} range {n}." },
   fxToHand: { zh: "{card}：{target} 回到手牌。", tw: "{card}：{target} 回到手牌。", en: "{card}: {target} returns to hand." },
@@ -3221,6 +3223,11 @@ function looseWhen(chunk) {
   if (/^when this card enters retreat by discarding/.test(text)) return "retreat-discard";
   if (/^when this card enters retreat/.test(text)) return "self-retreat";
   if (/^when this card enters void/.test(text)) return "self-void";
+  if (/^when this card is placed onto the field/.test(text)) return "self-place";
+  if (/^when your character is placed onto the field/.test(text)) return "ally-place";
+  if (/^when this card in hand is revealed by an effect/.test(text)) return "revealed-hand";
+  if (/^when you reveal your card in hand by an effect/.test(text)) return "ally-reveal";
+  if (/^when the character this card is attached to wins the fight/.test(text)) return "host-win";
   if (/^when this card is attacked/.test(text)) return "attacked";
   if (/^when you attach this card|^when this card attaches/.test(text)) return "attach";
   if (/^when your turn starts/.test(text)) return "turn-start";
@@ -3229,7 +3236,7 @@ function looseWhen(chunk) {
   if (/^when your opponent's turn starts/.test(text)) return "opp-turn-start";
   if (/^when your opponent's turn ends/.test(text)) return "opp-turn-end";
   if (/^when your opponent's character/.test(text) && /attacks/.test(text)) return "foe-attack";
-  if (/^when your opponent's character/.test(text) && /enters the field/.test(text)) return "foe-enter";
+  if (/^when your opponent's character/.test(text) && /enters (?:the field|battle)/.test(text)) return "foe-enter";
   if (/^when your opponent's character/.test(text) && /takes battle-base move/.test(text)) return "foe-move";
   if (/^when your /.test(text) && /takes battle-base move/.test(text)) return "ally-move";
   if (/^when your weakness is attacked/.test(text)) return "weakness";
@@ -3240,7 +3247,8 @@ function looseWhen(chunk) {
   if (/^when your /.test(text) && /enters the field/.test(text)) return "ally-enter";
   if (/^when your /.test(text) && /enters void/.test(text)) return "ally-void";
   if (/^when your /.test(text) && /enters retreat/.test(text)) return "ally-retreat";
-  if (/^when the power of this card increases/.test(text)) return "self-power-up";
+  if (/^when the power of this card (?:is )?increased?/.test(text)) return "self-power-up";
+  if (/^when the power of your opponent's character(?: on the field)? (?:is )?decreases?/.test(text)) return "foe-power-down";
   if (/^when the power of your character decreases/.test(text)) return "ally-power-down";
   if (/^when the power of the character this card is attached to is decreased/.test(text)) return "host-power-down";
   if (/^when you move your card back to the bottom/.test(text)) return "to-bottom";
@@ -3250,13 +3258,26 @@ function looseWhen(chunk) {
   if (/^when this card would have a card attached/.test(text)) return "would-attach";
   if (/^when this card follows the character/.test(text)) return "follow-retreat";
   if (/^when the number of your cards in base increases/.test(text)) return "base-up";
+  if (/^when the number of your (?:rush point )?cards in timeline increases/.test(text)) return "timeline-up";
   return "";
 }
 
 function looseZone(card, chunk) {
   const raw = `${card?.full_effect || card?.effect || ""}`;
-  const at = raw.toLowerCase().indexOf(chunk.slice(0, 48).toLowerCase());
-  const before = at >= 0 ? raw.slice(0, at) : raw;
+  const low = raw.toLowerCase();
+  const target = `${chunk || ""}`.toLowerCase();
+  const probe = target.slice(0, 16);
+  let best = -1;
+  let bestLen = 0;
+  for (let pos = low.indexOf(probe); pos >= 0; pos = low.indexOf(probe, pos + 1)) {
+    let len = 0;
+    while (len < target.length && pos + len < low.length && low[pos + len] === target[len]) len += 1;
+    if (len > bestLen) {
+      bestLen = len;
+      best = pos;
+    }
+  }
+  const before = best >= 0 ? raw.slice(0, best) : raw;
   const zones = [...before.matchAll(/TRIG【([^】]+)】/gi)];
   if (!zones.length) return "";
   return zones[zones.length - 1][1].split("/")[0].trim().toUpperCase();
@@ -3266,7 +3287,16 @@ function looseGate(text) {
   if (!text) return { id: "" };
   const baseMin = text.match(/(\d+) or more cards in BASE/i);
   if (baseMin) return { id: "base-min", n: Number(baseMin[1]) };
+  const onlyBase = text.match(/only (\d+) cards? in BASE/i);
+  if (onlyBase) return { id: "base-only", n: Number(onlyBase[1]) };
+  const foeSet = text.match(/opponent has (\d+) set cards? in BASE/i);
+  if (foeSet) return { id: "foe-set-count", n: Number(foeSet[1]) };
   if (/same Lv as that character|has the same Lv as that/i.test(text)) return { id: "same-lv-focus" };
+  if (/that set card is with LvX/i.test(text)) return { id: "shown-lv-x" };
+  const shownLv = text.match(/that set card is with Lv(\d+)/i);
+  if (shownLv) return { id: "shown-lv", n: Number(shownLv[1]) };
+  const shownFeat = text.match(/that card in HAND is with 【([^】]+)】 in its feature/i);
+  if (shownFeat) return { id: "shown-feature", feature: shownFeat[1] };
   if (/only this card on BATTLE/i.test(text)) return { id: "alone-battle" };
   const fieldFeat = text.match(/card with 【([^】]+)】 in its feature on the field/i);
   if (fieldFeat) return { id: "field-feature", feature: fieldFeat[1] };
@@ -3276,10 +3306,18 @@ function looseGate(text) {
   if (wingFresh) return { id: "wing-fresh", n: Number(wingFresh[1]) };
   if (/did not attack/i.test(text)) return { id: "not-attacked" };
   if (/any weakness/i.test(text)) return { id: "has-weakness" };
+  if (/both players have Weakness/i.test(text)) return { id: "both-weakness" };
   const color = text.match(/only (red|blue|green|yellow|orange|purple) characters/i);
   if (color) return { id: "only-color", color: FX_COLOR[color[1].toLowerCase()] };
   const hand = text.match(/number of your cards in HAND is (\d+)/i);
   if (hand) return { id: "hand-count", n: Number(hand[1]) };
+  if (/number of your cards in HAND is less than your opponent/i.test(text)) return { id: "fewer-hand" };
+  const countFeatureField = text.match(/(\d+) or more characters with 【([^】]+)】 in their features (?:on|in) (the field|BATTLE|BASE|WING)/i);
+  if (countFeatureField) return { id: "count-feature-field", n: Number(countFeatureField[1]), feature: countFeatureField[2], zone: looseZoneWord(countFeatureField[3]) };
+  const countVoid = text.match(/(\d+) or more characters in VOID/i);
+  if (countVoid) return { id: "count-void", n: Number(countVoid[1]) };
+  const featureZone = text.match(/have the characters with 【([^】]+)】 in their features (?:in|on) (the field|BATTLE|BASE|WING)/i);
+  if (featureZone) return { id: "count-feature-zone", feature: featureZone[1], zone: looseZoneWord(featureZone[2]) };
   const retreatCount = text.match(/(\d+) or more characters with 【([^】]+)】 in their features in RETREAT/i);
   if (retreatCount) return { id: "count-retreat", n: Number(retreatCount[1]), feature: retreatCount[2] };
   if (/rush point cards in timeline is less/i.test(text)) return { id: "fewer-timeline" };
@@ -3294,17 +3332,32 @@ function looseGate(text) {
   if (frontNot) return { id: "front-color-not", color: FX_COLOR[frontNot[1].toLowerCase()], nameNot: frontNot[2] };
   const winnerFeat = text.match(/wins that fight is with 【([^】]+)】/i);
   if (winnerFeat) return { id: "winner-feature", feature: winnerFeat[1] };
+  if (/total value of the Lv of your characters on BATTLE is lower than your opponent/i.test(text)) return { id: "lv-battle-lower" };
+  if (/total Lv value of your characters on the field is higher than your opponent/i.test(text)) return { id: "lv-field-higher" };
   if (/total value of Lv of your .*lower than your opponent/i.test(text)) return { id: "lv-total-lower" };
+  const maybeFieldLv = text.match(/have the characters? with Lv(\d+) on the field/i);
+  if (maybeFieldLv) return { id: "have-field-lv", n: Number(maybeFieldLv[1]) };
+  if (/have the characters on the field/i.test(text)) return { id: "have-field" };
+  const haveNames = text.match(/(?:have|has) the (?:characters|cards) with 【([^】]+)】 in their names and (?:the )?(?:characters|cards) with 【([^】]+)】 in their names(?:\s+(?:on|in)\s+(BATTLE|BASE|the field))?/i);
+  if (haveNames) return { id: "have-names", names: [haveNames[1], haveNames[2]], zone: looseZoneWord(haveNames[3] || "field") };
   const missingName = text.match(/no characters with 【([^】]+)】 in their names/i);
   if (missingName) return { id: "no-name", nameNot: missingName[1] };
-  const haveName = text.match(/(?:have|has) the characters with 【([^】]+)】 in their names/i);
-  if (haveName) return { id: "have-name", nameNot: haveName[1] };
+  const haveName = text.match(/(?:have|has) the (?:characters|cards) with 【([^】]+)】 in their names/i);
+  if (haveName) return { id: "have-name", nameNot: haveName[1], names: [haveName[1]], zone: looseZoneWord((text.match(/in their names on (BATTLE|BASE|the field)/i) || [])[1] || "field") };
+  if (/its target is your opponent's character/i.test(text)) return { id: "target-is-foe" };
+  const distanceMin = text.match(/distance between that character and this card is (\d+) or more/i);
+  if (distanceMin) return { id: "distance-min", n: Number(distanceMin[1]) };
   const targetPower = text.match(/target is the character with Power (\d+) or higher/i);
   if (targetPower) return { id: "target-power", n: Number(targetPower[1]) };
   if (/target was attacked before/i.test(text)) return { id: "target-attacked" };
   const baseMax = text.match(/(\d+) or fewer cards in BASE/i);
   if (baseMax) return { id: "base-max", n: Number(baseMax[1]) };
   if (/owner is your opponent/i.test(text)) return { id: "owned-by-foe" };
+  if (/this card has no attached cards/i.test(text)) return { id: "attach-none" };
+  const attachMax = text.match(/this card has (\d+) or fewer attached cards/i);
+  if (attachMax) return { id: "attach-max", n: Number(attachMax[1]) };
+  if (/that character is with lower Power than this card's/i.test(text)) return { id: "focus-power-lower" };
+  if (/that character's Lv is lower than this card's/i.test(text)) return { id: "focus-lv-lower" };
   if (/that character is with Power|this card is with Power/i.test(text)) {
     const hostPower = text.match(/Power\s*(\d+) or lower/i);
     if (hostPower) return { id: "host-power-max", n: Number(hostPower[1]) };
@@ -3322,13 +3375,39 @@ function looseGateOk(script, owner, unit) {
   if (!gate) return true;
   const player = duel.players[owner];
   if (!player) return false;
+  const thisCard = () => cardById.get(script.cardId) || null;
+  const focusUnit = (() => {
+    if (duel.watchFocus?.id) {
+      const watched = findByUid(duel.watchFocus.id);
+      if (watched?.unit) return watched.unit;
+    }
+    const job = duel.fx?.[0];
+    if (!job) return null;
+    if (job.context?.movedUid) {
+      const moved = findByUid(job.context.movedUid);
+      if (moved?.unit) return moved.unit;
+    }
+    return focusFieldUnit(job)?.unit || (job.context?.focusId ? findByUid(job.context.focusId)?.unit : null) || null;
+  })();
+  const selfAttachedCount = () => {
+    if (unit) {
+      const found = findByUid(unit.uid);
+      if (found?.unit && found.unit.id === script.cardId) return (found.unit.attached || []).length;
+    }
+    return (attachedHost(owner, script.cardId)?.attached || []).length;
+  };
   if (gate === "not-attacked") return !unit || !unit.attacked;
   if (gate === "has-weakness") return BATTLE_KEYS.some((key) => !player[key]);
+  if (gate === "both-weakness") return BATTLE_KEYS.some((key) => !player[key]) && BATTLE_KEYS.some((key) => !duel.players[1 - owner][key]);
   if (gate === "only-color") {
     const units = fieldUnits(player).filter((item) => !item.faceDown);
     return units.length > 0 && units.every((item) => cardById.get(item.id)?.attribute === script.gateColor);
   }
   if (gate === "hand-count") return player.hand.length === script.gateN;
+  if (gate === "fewer-hand") return player.hand.length < duel.players[1 - owner].hand.length;
+  if (gate === "count-feature-field") return collectRefs(owner, script.gateZone || "field", { kind: "character", feature: script.gateFeature }, {}).length >= (script.gateN || 0);
+  if (gate === "count-void") return collectRefs(owner, "void", { kind: "character" }, {}).length >= (script.gateN || 0);
+  if (gate === "count-feature-zone") return collectRefs(owner, script.gateZone || "field", { kind: "character", feature: script.gateFeature }, {}).length > 0;
   if (gate === "fewer-battle") return battleCount(owner) < battleCount(1 - owner);
   if (gate === "more-than") return player.base.length > duel.players[1 - owner].base.length;
   if (gate === "no-call") return !duel.calls;
@@ -3346,7 +3425,57 @@ function looseGateOk(script, owner, unit) {
   }
   if (gate === "winner-feature") return (cardById.get(duel.strike?.winnerId)?.feature || "").toLowerCase().includes(String(script.gateFeature || "").toLowerCase());
   if (gate === "no-name") return !collectRefs(owner, "field", { kind: "character", name: script.gateName }, {}).length;
-  if (gate === "have-name") return collectRefs(owner, "field", { kind: "character", name: script.gateName }, {}).some((ref) => ref.uid !== unit?.uid);
+  if (gate === "have-name") return collectRefs(owner, script.gateZone || "field", { kind: "character", name: script.gateName }, {}).some((ref) => ref.uid !== unit?.uid);
+  if (gate === "have-names") {
+    const names = (script.gateNames && script.gateNames.length ? script.gateNames : [script.gateName]).filter(Boolean);
+    return names.every((name) => collectRefs(owner, script.gateZone || "field", { kind: "character", name }, {}).length > 0);
+  }
+  if (gate === "have-field") return fieldUnits(player).some((item) => item && !item.faceDown);
+  if (gate === "have-field-lv") return fieldUnits(player).some((item) => item && !item.faceDown && cardLevel(cardById.get(item.id)) === (script.gateN || 0));
+  if (gate === "lv-battle-lower") {
+    const sumBattle = (index) => BATTLE_KEYS.reduce((total, key) => total + (duel.players[index][key] && !duel.players[index][key].faceDown ? cardLevel(cardById.get(duel.players[index][key].id)) : 0), 0);
+    return sumBattle(owner) < sumBattle(1 - owner);
+  }
+  if (gate === "lv-field-higher") {
+    const sumField = (index) => fieldUnits(duel.players[index]).filter((item) => !item.faceDown).reduce((total, item) => total + cardLevel(cardById.get(item.id)), 0);
+    return sumField(owner) > sumField(1 - owner);
+  }
+  if (gate === "foe-set-count") return duel.players[1 - owner].base.filter((item) => item?.faceDown).length === (script.gateN || 0);
+  if (gate === "attach-none") return selfAttachedCount() === 0;
+  if (gate === "attach-max") return selfAttachedCount() <= (script.gateN || 0);
+  if (gate === "target-is-foe") {
+    const defender = duel.players[1 - owner][duel.strike?.targetKey];
+    return !!defender && !defender.faceDown;
+  }
+  if (gate === "distance-min") {
+    const mine = unit ? findByUid(unit.uid) : null;
+    const theirs = focusUnit ? findByUid(focusUnit.uid) : null;
+    if (!mine?.key || !theirs?.key) return false;
+    const rank = (key) => (key === "van" ? 2 : (key === "rear" ? 0 : 1));
+    return (5 - rank(mine.key) - rank(theirs.key)) >= (script.gateN || 0);
+  }
+  if (gate === "focus-power-lower") {
+    if (!focusUnit) return false;
+    const self = unit && unit.id === script.cardId ? unit : (unit ? (findByUid(unit.uid)?.unit?.id === script.cardId ? findByUid(unit.uid).unit : null) : null);
+    const mine = self ? unitPower(self) : cardPower(thisCard());
+    return unitPower(focusUnit) < mine;
+  }
+  if (gate === "focus-lv-lower") {
+    if (!focusUnit) return false;
+    return cardLevel(cardById.get(focusUnit.id)) < cardLevel(thisCard());
+  }
+  if (gate === "shown-feature") {
+    const shown = cardById.get(duel.fx?.[0]?.context?.shownId);
+    return !!shown && (shown.feature || "").toLowerCase().includes(String(script.gateFeature || "").toLowerCase());
+  }
+  if (gate === "shown-lv-x") {
+    const shown = cardById.get(duel.fx?.[0]?.context?.shownId);
+    return !!shown && cardLevel(shown) === player.base.length;
+  }
+  if (gate === "shown-lv") {
+    const shown = cardById.get(duel.fx?.[0]?.context?.shownId);
+    return !!shown && cardLevel(shown) === (script.gateN || 0);
+  }
   if (gate === "lv-total-lower") {
     const sum = (index) => BATTLE_KEYS.reduce((total, key) => total + (duel.players[index][key] && !duel.players[index][key].faceDown ? cardLevel(cardById.get(duel.players[index][key].id)) : 0), 0);
     return sum(owner) < sum(1 - owner);
@@ -3356,6 +3485,7 @@ function looseGateOk(script, owner, unit) {
     return !!defender && !defender.faceDown && unitPower(defender) >= (script.gateN || 0);
   }
   if (gate === "target-attacked") return !!duel.players[1 - owner][duel.strike?.targetKey]?.wasAttacked;
+  if (gate === "base-only") return player.base.length === (script.gateN || 0);
   if (gate === "base-max") return player.base.length <= (script.gateN || 0);
   if (gate === "owned-by-foe") return owner !== duel.turn;
   if (gate === "host-power-max") return !!unit && unitPower(unit) <= (script.gateN || 0);
@@ -3404,6 +3534,12 @@ function attachedHost(owner, cardId) {
 
 function looseX(full, sign, scaled) {
   if (/X is the Power of this card/i.test(full)) return { amountFrom: "self-power", sign };
+  if (/R of the character pruned/i.test(full)) return { amountFrom: "prunedR", sign };
+  if (/attached card pruned|card pruned/i.test(full)) return { amountFrom: sign < 0 ? "pruned" : "prunedGain", sign };
+  if (/character discarded/i.test(full)) return { amountFrom: "saved-power", sign };
+  const voidLv = full.match(/Power value of 1 of your characters with Lv(\d+) in VOID/i);
+  if (voidLv) return { amountFrom: "void-lv-power", lv: Number(voidLv[1]), sign };
+  if (/number of your characters with 【([^】]+)】 in their features in BASE/i.test(full)) return { amountFrom: "x-count", sign, scale: scaled ? 1000 : 1 };
   if (/character pruned/i.test(full)) return { amountFrom: sign < 0 ? "pruned" : "prunedGain" };
   if (/total value of Lv/i.test(full)) return { amountFrom: "level-sum", sign };
   if (/number of your opponent's characters/i.test(full)) return { amountFrom: "foe-count", sign, scale: scaled ? 1000 : 1 };
@@ -3429,12 +3565,22 @@ function looseFilter(fragment) {
   if (below) filter.lvMax = Number(below[1]);
   else if (above) filter.lvMin = Number(above[1]);
   else if (exact) filter.lvExact = Number(exact[1]);
-  const feature = clean.match(/【([^】]+)】(?: or 【([^】]+)】)? in (?:its|their) features?/i);
-  const name = clean.match(/【([^】]+)】(?: or 【([^】]+)】)? in (?:its|their) names?/i);
+  const either = clean.match(/【([^】]+)】 in (?:its|their) names? or 【([^】]+)】 in (?:its|their) features?/i);
+  const either2 = either ? null : clean.match(/【([^】]+)】 in (?:its|their) features? or 【([^】]+)】 in (?:its|their) names?/i);
+  if (either) filter.anyOf = [{ name: either[1] }, { feature: either[2] }];
+  else if (either2) filter.anyOf = [{ feature: either2[1] }, { name: either2[2] }];
+  const feature = either || either2 ? null : clean.match(/【([^】]+)】(?: or 【([^】]+)】)? in (?:its|their) features?/i);
+  const name = either || either2 ? null : clean.match(/【([^】]+)】(?: or 【([^】]+)】)? in (?:its|their) names?/i);
   if (feature?.[2]) filter.featureAny = [feature[1], feature[2]];
   else if (feature) filter.feature = feature[1];
   if (name?.[2]) filter.nameAny = [name[1], name[2]];
   else if (name) filter.name = name[1];
+  if (/ability 【BLOCK】/i.test(clean)) filter.block = true;
+  const range = clean.match(/R(\d+) or (above|higher|below|lower)/i);
+  if (range) {
+    if (/above|higher/i.test(range[2])) filter.rangeMin = Number(range[1]);
+    else filter.rangeMax = Number(range[1]);
+  }
   if (/different names?/i.test(clean)) filter.differentName = true;
   const color = fragment.match(/\b(red|blue|green|yellow|orange|purple)\b/i);
   if (color) filter.color = FX_COLOR[color[1].toLowerCase()];
@@ -3476,6 +3622,39 @@ function looseZoneWord(word) {
 function consumeClause(text, full) {
   const source = text.trim();
   const rules = [
+    [/^you flip (\d+) of your set cards in BASE/i, (m) => ({ step: { op: "flip-set", n: Number(m[1]), cost: true }, used: m[0].length })],
+    [/^you flip that set card/i, (m) => ({ step: { op: "flip-shown" }, used: m[0].length })],
+    [/^you prune (\d+) of this card's attached cards(?: on BATTLE)?/i, (m) => ({ step: { op: "prune-attach", n: Number(m[1]), cost: true, savePower: true, saveR: true }, used: m[0].length })],
+    [/^you prune (\d+) of your attached cards(?: on the field)?/i, (m) => ({ step: { op: "prune-attach", n: Number(m[1]), cost: true, savePower: true, saveR: true }, used: m[0].length })],
+    [/^you prune 1 of your characters with 【([^】]+)】 in their features in RETREAT and 1 of your opponent's characters on BATTLE\.?\s*(?:Those two characters must have the same Lv\.?)?/i, (m) => ({ step: { op: "prune-pair-lv", feature: m[1], cost: true }, used: m[0].length })],
+    [/^you prune 1 of your characters in BASE except this card/i, (m) => ({ step: { op: "prune", n: 1, side: "self", zone: "base", exceptSelf: true }, used: m[0].length })],
+    [/^you prune this card in BASE and 1 of your opponent's characters(?: with Lv(\d+) or below)? on the field/i, (m) => ({ step: { op: "prune-self-foe", lvMax: m[1] ? Number(m[1]) : 4 }, used: m[0].length })],
+    [/^you prune (\d+) (?:character|characters|card|cards)(?: with (.+?))? from your HAND/i, (m) => ({ step: { op: "prune", n: Number(m[1]), side: "self", zone: "hand", ...looseFilter(m[2] || ""), savePower: true, saveR: true, cost: true }, used: m[0].length })],
+    [/^you reveal 1 of your characters with (.+?) in HAND/i, (m) => ({ step: { op: "reveal-own", ...looseFilter(m[1]), cost: true }, used: m[0].length })],
+    [/^you reveal 1 of your cards in HAND/i, (m) => ({ step: { op: "reveal-own", kind: "any", cost: true }, used: m[0].length })],
+    [/^you attach (\d+) of your opponent's (.*?) in RETREAT to this card/i, (m) => ({ step: { op: "attach-foe", zone: "retreat", ...looseFilter(m[2]) }, used: m[0].length })],
+    [/^you attach (\d+) of your (.*?) from HAND to this card/i, (m) => ({ step: { op: "attach-many", n: Number(m[1]), from: "hand", hostSelf: true, ...looseFilter(m[2]) }, used: m[0].length })],
+    [/^you attach (\d+) of your (.*?) from HAND to 1 of your characters with (.+?) (?:on|in) (?:the field|BATTLE)/i, (m) => ({ step: { op: "attach-many", n: Number(m[1]), from: "hand", ...looseFilter(m[2]), hostFilter: looseFilter(m[3]) }, used: m[0].length })],
+    [/^you move (all|up to \d+|\d+)(?: of)? (your opponent's|your) (.*?) from (RETREAT|VOID|BATTLE|the field) back to the bottom of (?:your |their |your opponent's )?deck/i, (m) => {
+      const n = m[1].toLowerCase() === "all" ? 0 : (Number((m[1].match(/\d+/) || [])[0]) || 1);
+      return { step: { op: "to-bottom", all: m[1].toLowerCase() === "all", upTo: /up to/i.test(m[1]), n, fromSide: /opponent/i.test(m[2]) ? "foe" : "self", from: /^the field$/i.test(m[4]) ? "field" : looseZoneWord(m[4]), ...looseFilter(m[3]) }, used: m[0].length };
+    }],
+    [/^you move (\d+) of your characters(?: with (.+?))? from (the field|BATTLE|BASE) back to your HAND except this card/i, (m) => ({ step: { op: "to-hand", n: Number(m[1]), from: looseZoneWord(m[3]), ...looseFilter(m[2] || ""), exceptSelf: true }, used: m[0].length })],
+    [/^you move this card from (BATTLE|BASE|the field) back to your HAND/i, (m) => ({ step: { op: "self-hand" }, used: m[0].length })],
+    [/^you move that character back to your HAND/i, (m) => ({ step: { op: "to-hand", focus: true }, used: m[0].length })],
+    [/^you move 1 of your opponent's characters with the ability 【BLOCK】 from BATTLE to your opponent's BASE/i, (m) => ({ step: { op: "move-foe-base" }, used: m[0].length })],
+    [/^you move that opponent's character to your opponent's BACK/i, (m) => ({ step: { op: "move-target-rear", cost: true }, used: m[0].length })],
+    [/^you place this card from HAND (?:onto|into|to) your (FRONT|WING|BACK)/i, (m) => ({ step: { op: "place-self", from: "hand", to: m[1].toUpperCase() === "FRONT" ? "van" : (m[1].toUpperCase() === "WING" ? "wing" : "rear") }, used: m[0].length })],
+    [/^you place up to (\d+) of your (.*?) from RETREAT onto your BATTLE/i, (m) => ({ step: { op: "play-many", n: Number(m[1]), upTo: true, ...looseFilter(m[2]) }, used: m[0].length })],
+    [/^you place (\d+) Lv(\d+) characters? from (your opponent's|your) RETREAT (?:back )?(?:in|on)?to (?:your )?(BASE|BATTLE|field)/i, (m) => ({ step: { op: "play-from", n: Number(m[1]), fromSide: /opponent/i.test(m[3]) ? "foe" : "self", from: "retreat", to: looseZoneWord(m[4]), lvExact: Number(m[2]), cost: true }, used: m[0].length })],
+    [/^you place (\d+) of your characters(?: with (.+?))? in RETREAT face down into your BASE/i, (m) => ({ step: { op: "set-retreat", n: Number(m[1]), ...looseFilter(m[2] || "") }, used: m[0].length })],
+    [/^the 【ACTI】 effect of 1 of your characters with a different name from this card and 【([^】]+)】 in their features on the field gets activation\+1 this turn/i, (m) => ({ step: { op: "acti-again-ally", feature: m[1], differentName: true }, used: m[0].length })],
+    [/^1 of your opponent's characters on BATTLE loses the ability 【BLOCK】 this turn/i, (m) => ({ step: { op: "lose-block" }, used: m[0].length })],
+    [/^any Power-reductions to your opponent's character on FRONT are increased by (\d+) this turn/i, (m) => ({ step: { op: "power-down-amp", amount: Number(m[1]) }, used: m[0].length })],
+    [/^all the R of your opponent's characters on WING change to (\d+) this turn/i, (m) => ({ step: { op: "range-set", side: "all-foe-wing", amount: Number(m[1]) }, used: m[0].length })],
+    [/^the R of that opponent's character changes to (\d+) this turn/i, (m) => ({ step: { op: "range-set", side: "focus", amount: Number(m[1]) }, used: m[0].length })],
+    [/^both this card and 1 of your opponent's characters on BATTLE get Power([+-]\d+) this turn/i, (m) => ({ step: { op: "power-both", side: "foe-battle", amount: Number(m[1]) }, used: m[0].length })],
+    [/^(?:the character this card is attached to|this card) gets 1 more chance to attack this turn/i, (m) => ({ step: { op: "bonus-attack", scope: "any" }, used: m[0].length })],
     [/^you draw (\d+) cards?/i, (m) => ({ step: { op: "draw", n: Number(m[1]) }, used: m[0].length })],
     [/^you change (?:its|the) target.+/i, (m) => ({ step: { op: "retarget" }, used: m[0].length })],
     [/^your opponent places? 1 of (?:their|your opponent's) cards from HAND face down into (?:your opponent's )?BASE/i, (m) => ({ step: { op: "set-foe-hand", n: 1 }, used: m[0].length })],
@@ -3494,7 +3673,7 @@ function consumeClause(text, full) {
     [/^you retreat both of this card and 1 of your opponent's characters?(.*?) (?:in|on) (BATTLE|the field)/i, (m) => ({ step: { op: "retreat-both", ...looseFilter(m[1]), zone: looseZoneWord(m[2]) }, used: m[0].length })],
     [/^you move 1 of each player's characters with the same Lv.+?(?= if you do|$)/i, (m) => ({ step: { op: "each-top" }, used: m[0].length })],
     [/^you attach (\d+) of your opponent's (.*?) from BATTLE to this card/i, (m) => ({ step: { op: "attach-foe", ...looseFilter(m[2]) }, used: m[0].length })],
-    [/^you attach (\d+) of your (.*?) from HAND to 1 of (?:the |your )?characters(?: on the field)?/i, (m) => ({ step: { op: "attach-between", ...looseFilter(m[2]) }, used: m[0].length })],
+    [/^you attach (\d+) of your (.*?) from HAND to 1 of (?:the |your )?characters(?: on the field)?/i, (m) => ({ step: { op: "attach-between", ...looseFilter(m[2]), side: /to 1 of your characters/i.test(m[0]) ? "self" : "" }, used: m[0].length })],
     [/^you flip all your cards in BASE/i, (m) => ({ step: { op: "flip-base", all: true }, used: m[0].length })],
     [/^flip that set card/i, (m) => ({ step: { op: "flip-shown" }, used: m[0].length })],
     [/^(?:your opponent's attacking character|\d+ of your characters.*?|this card) gets the ability 【([^】]+)】/i, (m) => ({ step: { op: "grant", name: m[1], attacker: /attacking/i.test(m[0]), ...(/^\d/.test(m[0]) ? looseFilter(m[0]) : {}) }, used: m[0].length })],
@@ -3512,9 +3691,11 @@ function consumeClause(text, full) {
     [/^that character gets the ability 【([^】]+)】/i, (m) => ({ step: { op: "grant", name: m[1], onHost: true }, used: m[0].length })],
     [/^you prune all (.*?) (?:in|on) (BATTLE|BASE|HAND|RETREAT|VOID|the field|both field)/i, (m) => ({ step: { op: "prune-all", attaching: /attach/i.test(m[1]), side: /opponent/i.test(m[1]) ? "foe" : (/both/i.test(m[2]) ? "both" : "self"), zone: looseZoneWord(m[2]), ...looseFilter(m[1]) }, used: m[0].length })],
     [/^you place all (.*?) from (RETREAT|VOID|HAND) (?:back )?(?:in|on)?to (?:your opponent's |your )?(RETREAT|VOID|HAND)/i, (m) => ({ step: { op: "shift-all", side: /opponent/i.test(m[1]) ? "foe" : "self", from: looseZoneWord(m[2]), to: looseZoneWord(m[3]), ...looseFilter(m[1]) }, used: m[0].length })],
-    [/^you prune (\d+) of (your opponent's|your) (.*?) (?:in|on) (BATTLE|BASE|HAND|RETREAT|VOID|the field)((?: with Power X or below)?)/i, (m) => {
+    [/^you prune (\d+) of (your opponent's|your) (.*?) (?:in|on) (BATTLE|BASE|HAND|RETREAT|VOID|WING|the field)((?: with Power X or below)?)((?: except this card)?)/i, (m) => {
       const many = Number(m[1]) > 1 && !/opponent/i.test(m[2]) && looseZoneWord(m[4]) === "retreat";
-      return { step: { op: many ? "prune-many" : "prune", n: Number(m[1]), side: /opponent/i.test(m[2]) ? "foe" : "self", zone: looseZoneWord(m[4]), ...looseFilter(`${m[3]}${m[5] || ""}`), savePower: /pruned/i.test(full) }, used: m[0].length };
+      const filter = looseFilter(`${m[3]}${m[5] || ""}`);
+      if (/except this card/i.test(m[0])) filter.exceptSelf = true;
+      return { step: { op: many ? "prune-many" : "prune", n: Number(m[1]), side: /opponent/i.test(m[2]) ? "foe" : "self", zone: /^WING$/i.test(m[4]) ? "wing" : looseZoneWord(m[4]), ...filter, savePower: /pruned/i.test(full), saveR: /R of the character pruned/i.test(full) }, used: m[0].length };
     }],
     [/^you retreat this card on WING and one other character with R(\d+) or above on your WING/i, (m) => ({ step: { op: "retreat-wing", rangeMin: Number(m[1]) }, used: m[0].length })],
     [/^you retreat this card(?! on WING)(?: (?:in|on) (?:the field|BATTLE|BASE|HAND|RETREAT|VOID))?/i, (m) => ({ step: { op: "retreat-self" }, used: m[0].length })],
@@ -3523,7 +3704,7 @@ function consumeClause(text, full) {
     [/^you retreat (\d+) of (your opponent's|your) (.*?) (?:in|on) (BATTLE|BASE|the field|FIELD)/i, (m) => ({ step: { op: "retreat-unit", n: Number(m[1]), side: /opponent/i.test(m[2]) ? "foe" : "self", zone: looseZoneWord(m[4]), ...looseFilter(m[3]) }, used: m[0].length })],
     [/^you retreat 1 of your opponent's characters with LvX in the field or X of your opponent's set cards/i, (m) => ({ step: { op: "either", choices: [{ op: "retreat-unit", n: 1, side: "foe", zone: "field", lvFrom: "saved-exact" }, { op: "retreat-sets" }] }, used: m[0].length })],
     [/^you move 1 of your characters with the highest Lv and 1 of your opponent's characters with the lowest Lv from BATTLE back to their own HAND/i, (m) => ({ step: { op: "bounce-pair" }, used: m[0].length })],
-    [/^you move 1 of your (?!opponent)(.+?) from VOID back to the top of your deck/i, (m) => ({ step: { op: "to-top", from: "void", ...looseFilter(m[1]) }, used: m[0].length })],
+    [/^you move 1 of your (?!opponent)(.+?) from (VOID|RETREAT) back to the top of your deck/i, (m) => ({ step: { op: "to-top", from: looseZoneWord(m[2]), ...looseFilter(m[1]) }, used: m[0].length })],
     [/^you move (\d+) of (your opponent's|your) (.*?) from HAND back to the bottom of (?:your |their )?deck/i, (m) => ({ step: { op: "to-bottom", n: Number(m[1]), from: "hand", ...looseFilter(m[3]) }, used: m[0].length })],
     [/^you move that character back to the bottom(?: of (?:your|their|your opponent's) deck)?/i, (m) => ({ step: { op: "foe-bottom" }, used: m[0].length })],
     [/^you reveal 1 of your (red|blue|green|yellow|orange|purple) characters in HAND/i, (m) => ({ step: { op: "reveal-own", color: FX_COLOR[m[1].toLowerCase()] }, used: m[0].length })],
@@ -3557,7 +3738,7 @@ function consumeClause(text, full) {
     [/^you move this card from (BATTLE|BASE|the field) (?:back )?to (?:your opponent's |your )?(BATTLE|BASE)/i, (m) => ({ step: { op: "place-self", from: looseZoneWord(m[1]), to: looseZoneWord(m[2]), foeDest: /opponent/i.test(m[0]) }, used: m[0].length })],
     [/^you move this card from (HAND|BATTLE|the field|RETREAT|VOID) (?:back )?to (?:the )?(top|bottom) of your deck/i, (m) => ({ step: { op: m[2].toLowerCase() === "bottom" ? "self-bottom" : "self-top", from: looseZoneWord(m[1]) }, used: m[0].length })],
     [/^you move (\d+) of (your opponent's|your) (.*?) from (BATTLE|BASE|WING|FRONT|BACK|the field) (?:back )?to (?:your opponent's |your )?(BATTLE|BASE|WING|FRONT|BACK|HAND)/i, (m) => ({ step: { op: "move-zone", n: Number(m[1]), side: /opponent/i.test(m[2]) ? "foe" : "self", ...looseFilter(m[3]), from: /^WING$/i.test(m[4]) ? "wing" : looseZoneWord(m[4]), to: looseZoneWord(m[5]) }, used: m[0].length })],
-    [/^you attach this card from (HAND|BATTLE|the field|RETREAT) to (.+?)(?= if you do|$)/i, (m) => {
+    [/^you attach this card (?:from|in) (HAND|BATTLE|the field|RETREAT) to (.+?)(?= if you do|$)/i, (m) => {
       const fromWord = m[1].toLowerCase();
       const dest = m[2];
       const from = fromWord === "the field" ? "field" : fromWord;
@@ -3577,7 +3758,7 @@ function consumeClause(text, full) {
       const any = full.match(/【([^】]+)】 or 【([^】]+)】/i);
       const lv = full.match(/with Lv(\d+)/i);
       const col = full.match(/place 1 ([A-Za-z]+) character/i);
-      return { step: { op: "look", n: m[1] ? Number(m[1]) : 1, rest: /prune the rest/i.test(full) ? "void" : "retreat", feature: any ? "" : ((full.match(/with 【([^】]+)】/i) || [])[1] || ""), featureAny: any ? [any[1], any[2]] : [], lvExact: lv ? Number(lv[1]) : 0, color: col ? col[1].toLowerCase() : "", to: /onto your field/i.test(full) ? "field" : "" }, used: m[0].length };
+      return { step: { op: "look", n: m[1] ? Number(m[1]) : 1, rest: /prune the rest/i.test(full) ? "void" : "retreat", feature: any ? "" : ((full.match(/with 【([^】]+)】/i) || [])[1] || ""), featureAny: any ? [any[1], any[2]] : [], lvExact: lv ? Number(lv[1]) : 0, color: col ? col[1].toLowerCase() : "", to: /onto your (?:field|BATTLE)/i.test(full) ? "field" : "", nameDiffers: /name differs/i.test(full) }, used: m[0].length };
     }],
     [/^(?:this card|that character) (?:may )?takes? BATTLE(?:-BASE)? Move once/i, (m) => ({ step: { op: "effect-move", self: /this card/i.test(m[0]) }, used: m[0].length })],
     [/^you retreat that target/i, (m) => ({ step: { op: "retreat-unit", side: "foe", zone: "battle", target: true }, used: m[0].length })],
@@ -3586,12 +3767,22 @@ function consumeClause(text, full) {
     [/^you prune that character/i, (m) => ({ step: /character this card is attached to/i.test(full) ? { op: "prune-self", hostOnly: true } : { op: "prune-moved" }, used: m[0].length })],
     [/^you retreat up to (\d+) of (your opponent's|your) (.*?) (?:in|on) (BATTLE|BASE|the field|FIELD)/i, (m) => ({ step: { op: "retreat-unit", n: Number(m[1]), side: /opponent/i.test(m[2]) ? "foe" : "self", zone: looseZoneWord(m[4]), ...looseFilter(m[3]) }, used: m[0].length })],
     [/^you retreat all the attaching cards/i, (m) => ({ step: { op: "clear-attach", all: true }, used: m[0].length })],
-    [/^you place that character (?:back )?into your (field|BATTLE|BASE)/i, (m) => ({ step: { op: "play-from", from: "retreat", to: looseZoneWord(m[1]), focus: true }, used: m[0].length })],
+    [/^you place that character (?:back )?(?:in|on)?to your (field|BATTLE|BASE)/i, (m) => ({ step: { op: "play-from", from: "retreat", to: looseZoneWord(m[1]), focus: true }, used: m[0].length })],
     [/^you place (\d+) of your characters(.*?) from HAND into your (BASE|BATTLE|field)/i, (m) => ({ step: { op: "play-from", n: Number(m[1]), from: "hand", to: looseZoneWord(m[3]), ...looseFilter(m[2]) }, used: m[0].length })],
     [/^you move your opponent's character from (FRONT|BACK|WING) to your opponent's (FRONT|BACK|WING|BASE|BATTLE)/i, (m) => ({ step: { op: "move-zone", n: 1, side: "foe", from: looseZoneWord(m[1]), to: looseZoneWord(m[2]) }, used: m[0].length })],
     [/^you move (\d+) of (your opponent's|your) (.*?) from RETREAT back to your (BATTLE|BASE|field)/i, (m) => ({ step: { op: "play-from", n: Number(m[1]), fromSide: /opponent/i.test(m[2]) ? "foe" : "self", from: "retreat", to: looseZoneWord(m[4]), ...looseFilter(m[3]) }, used: m[0].length })],
     [/^X is the [^.]+\.?/i, (m) => ({ step: { op: "note" }, used: m[0].length })],
     [/^(\d+) of your characters(.*?) takes BATTLE-BASE Move once/i, (m) => ({ step: { op: "effect-move", zone: "field", ...looseFilter(m[2]) }, used: m[0].length })],
+    [/^that character gets (Power|R|Lv)\s*([+-]?)(\d+|X)(000)?/i, (m) => {
+      const sign = m[2] === "+" ? 1 : m[2] === "-" ? -1 : (m[3] === "X" ? -1 : 1);
+      const scaled = !!m[4];
+      const variable = m[3] === "X" ? looseX(full, sign, scaled) : null;
+      if (m[3] === "X" && !variable) return null;
+      const step = { op: m[1].toLowerCase() === "r" ? "range" : (m[1].toLowerCase() === "lv" ? "level" : "power"), side: "focus" };
+      if (variable) Object.assign(step, variable);
+      else step.amount = sign * Number(m[3]) * (scaled ? 1000 : 1);
+      return { step, used: m[0].length };
+    }],
   ];
   for (const [re, build] of rules) {
     const match = source.match(re);
@@ -3692,7 +3883,7 @@ function looseParse(raw) {
     if (!hit?.step || hit.step.unsupported) return null;
     if (hit.step.lvFrom === "entered" && !/X is the Lv of that opponent's character/i.test(looseText(raw))) return null;
     if (hit.step.hostOnly && !/character this card is attached to/i.test(looseText(raw))) return null;
-    if ((hit.step.op === "to-hand" || hit.step.op === "attach-retreat") && hit.step.n > 1) return null;
+    if (hit.step.op === "to-hand" && hit.step.n > 1) return null;
     if (arm) Object.assign(hit.step, arm);
     arm = null;
     if (nextOptional) hit.step.optional = true;
@@ -3788,8 +3979,14 @@ function whenLimits(chunk) {
   if (/by your effect/i.test(head)) out.byYou = true;
   const feat = head.match(/by the effect of a card with 【([^】]+)】/i);
   if (feat) out.byFeature = feat[1];
-  const ally = head.match(/your (?!opponent)(?:character|card)s? with [^,]*【([^】]+)】/i);
-  if (ally) out.allyFeature = ally[1];
+  const ally = head.match(/your (?!opponent)(?:character|card)s? with [^,]*/i);
+  if (ally) {
+    const feats = [...ally[0].matchAll(/【([^】]+)】/g)].map((item) => item[1]);
+    if (feats.length) {
+      out.allyFeature = feats[0];
+      out.allyFeatures = feats;
+    }
+  }
   const tone = head.match(/your (red|blue|green|yellow|orange|purple) character/i);
   if (tone) out.allyColor = FX_COLOR[tone[1].toLowerCase()];
   const above = head.match(/Lv(\d+) or above/i);
@@ -3832,11 +4029,14 @@ function looseFromTrig(card, chunk, index, once) {
     gateFeature: parsed.gate?.feature || "",
     gateName: parsed.gate?.nameNot || "",
     gateN: parsed.gate?.n || 0,
+    gateNames: parsed.gate?.names || [],
+    gateZone: parsed.gate?.zone || "",
     yourTurn: /#yourturn/i.test(chunk),
     xText: (looseText(chunk).match(/X is ([^.]+)/i) || [])[1] || "",
     byYou: !!limits.byYou,
     byFeature: limits.byFeature || "",
     allyFeature: limits.allyFeature || "",
+    allyFeatures: limits.allyFeatures || [],
     allyColor: limits.allyColor || "",
     fromZone: limits.fromZone || "",
     downed: !!limits.downed,
@@ -3867,6 +4067,8 @@ function looseFromActi(card, head, index, prefix) {
     gateFeature: parsed.gate?.feature || "",
     gateName: parsed.gate?.nameNot || "",
     gateN: parsed.gate?.n || 0,
+    gateNames: parsed.gate?.names || [],
+    gateZone: parsed.gate?.zone || "",
     xText: (looseText(head.text).match(/X is ([^.]+)/i) || [])[1] || "",
     zone: head.zone,
     limit: head.limit,
@@ -3972,7 +4174,11 @@ function actiScripts(card) {
     const head = actiHead(clause);
     if (!head) return;
     let matched = false;
-    for (const pattern of ACTI_PATTERNS) {
+    if (/target attacked by that character changes to this card/i.test(head.text)) {
+      scripts.push({ when: "acti", intercept: true, steps: [], zone: head.zone, limit: head.limit || 1, key: `${card.card_no}:acti:${index}`, cardId: card.id, optional: false });
+      matched = true;
+    }
+    if (!matched) for (const pattern of ACTI_PATTERNS) {
       const match = head.text.match(pattern.re);
       if (!match) continue;
       const script = pattern.build(match);
@@ -4129,7 +4335,10 @@ function actiGate(script, owner) {
 function actiSpent(unit, script, extra) {
   if (!script.limit) return false;
   const key = extra || script.key;
-  if (unit) return actiCount(unit, key) >= script.limit;
+  if (unit) {
+    const bonus = unit.actiBonus && unit.actiBonus.serial === duel.serial ? unit.actiBonus.count : 0;
+    return actiCount(unit, key) >= script.limit + bonus;
+  }
   return false;
 }
 
@@ -4190,6 +4399,11 @@ function cardOk(card, unit, filter, context) {
   if (filter.nameAny && !filter.nameAny.some((name) => (card.name || "").toLowerCase().includes(String(name).toLowerCase()))) return false;
   if (filter.effectHas && !`${card.effect_type || ""} ${card.full_effect || ""} ${card.effect || ""}`.toUpperCase().includes(String(filter.effectHas).toUpperCase())) return false;
   if (filter.rangeExact != null && cardRange(card) !== filter.rangeExact) return false;
+  if (filter.rangeMin != null && cardRange(card) < filter.rangeMin) return false;
+  if (filter.rangeMax != null && cardRange(card) > filter.rangeMax) return false;
+  if (filter.block && !cardHasBlock(card)) return false;
+  if (filter.anyOf && !filter.anyOf.some((f) => cardOk(card, unit, f, context))) return false;
+  if (filter.exceptSelf && unit && context?.selfUid && unit.uid === context.selfUid) return false;
   if (filter.excludeUid && unit?.uid === filter.excludeUid) return false;
   if (filter.skipLocked && unit?.noMove) return false;
   if (filter.wounded) {
@@ -4266,6 +4480,10 @@ function filterOf(step) {
     differentName: step.differentName,
     skipLocked: step.skipLocked,
     nameNot: step.nameNot,
+    anyOf: step.anyOf,
+    block: step.block,
+    rangeMin: step.rangeMin,
+    rangeMax: step.rangeMax,
     extreme: step.extreme,
     extremeStat: step.extremeStat,
     sameLv: step.sameLv,
@@ -4281,6 +4499,9 @@ function computeX(job) {
   const foe = duel.players[1 - job.owner];
   if (/did not attack/i.test(text)) return BATTLE_KEYS.filter((key) => player[key] && !player[key].faceDown && !player[key].attacked).length;
   const named = text.match(/【([^】]+)】/);
+  if (named && /in BASE/i.test(text)) {
+    return player.base.filter((unit) => unit && !unit.faceDown && (cardById.get(unit.id)?.feature || "").toLowerCase().includes(named[1].toLowerCase())).length;
+  }
   if (named && /in the field|in their features/i.test(text)) {
     return fieldUnits(player).filter((unit) => !unit.faceDown && (cardById.get(unit.id)?.feature || "").toLowerCase().includes(named[1].toLowerCase())).length;
   }
@@ -4301,6 +4522,7 @@ function stepContext(job) {
   job.context.sourceLevel = cardLevel(source);
   job.context.sourcePower = found?.unit ? unitPower(found.unit) : cardPower(source);
   if (job.handIndex != null) job.context.handIndex = job.handIndex;
+  job.context.selfUid = found?.unit?.uid || job.uid;
   if (job.script?.xText && job.context.savedLv == null && !/pruned|that character/i.test(job.script.xText)) job.context.savedLv = computeX(job);
   return job.context;
 }
@@ -4310,20 +4532,36 @@ function refsForStep(job, step) {
   const filter = filterOf(step);
   const context = stepContext(job);
   if (step.op === "discard-hand") return collectRefs(job.owner, "hand", filter, context);
-  if (step.op === "buff" || step.op === "gain-from-allies" || step.op === "range-set") return collectRefs(job.owner, step.zone || "battle", step.op === "gain-from-allies" ? { kind: "character" } : filter, context);
+  if (step.op === "buff" || step.op === "gain-from-allies") return collectRefs(job.owner, step.zone || "battle", step.op === "gain-from-allies" ? { kind: "character" } : filter, context);
+  if (step.op === "range-set") {
+    if (step.side === "all-foe-wing") return collectRefs(1 - job.owner, "wing", { kind: "character" }, context);
+    if (step.side === "focus") return [];
+    return collectRefs(job.owner, step.zone || "battle", filter, context);
+  }
   if (step.op === "level") return collectRefs(step.side === "self" || step.side === "self-other" ? job.owner : 1 - job.owner, step.zone || "battle", filter, context);
-  if (step.op === "to-bottom" || step.op === "show-set") return collectRefs(job.owner, step.op === "show-set" ? "base" : (step.from || "retreat"), step.op === "show-set" ? { kind: "set" } : filter, context);
+  if (step.op === "show-set") return collectRefs(job.owner, "base", { kind: "set" }, context);
+  if (step.op === "to-bottom") {
+    const who = step.fromSide === "foe" ? 1 - job.owner : job.owner;
+    return collectRefs(who, step.from || "retreat", filter, context);
+  }
   if (step.op === "power" || step.op === "range") {
-    const who = step.side === "self" || step.side === "self-other" || step.side === "focus" ? job.owner : 1 - job.owner;
+    if (step.side === "focus") {
+      const focused = focusFieldUnit(job);
+      return focused ? [focused.ref] : [];
+    }
+    const who = step.side === "all-foe-battle" ? 1 - job.owner : ((step.side === "self" || step.side === "self-other" || step.side === "all-self-battle") ? job.owner : 1 - job.owner);
     const refs = collectRefs(who, step.zone || "battle", filter, context);
-    if (step.side !== "self-other") return refs;
     const mine = findByUid(job.uid)?.unit?.uid;
+    if (step.side === "self" && mine) return refs.filter((ref) => ref.uid === mine);
+    if (step.side !== "self-other") return refs;
     return refs.filter((ref) => ref.uid !== mine);
   }
   if (step.op === "to-hand") {
     const who = step.fromSide === "foe" ? 1 - job.owner : job.owner;
-    return (step.zones || ["retreat"]).flatMap((zone) => collectRefs(who, zone, filter, context));
+    return (step.zones || [step.from || "retreat"]).flatMap((zone) => collectRefs(who, zone, filter, context));
   }
+  if (step.op === "prune-self-foe") return collectRefs(1 - job.owner, "field", filter, context);
+  if (step.op === "attach-foe") return collectRefs(1 - job.owner, step.zone || "battle", filter, context);
   if (step.op === "lock-move") return collectRefs(1 - job.owner, step.zone || "field", filter, context);
   if (step.op === "retreat-unit") return collectRefs(step.side === "self" ? job.owner : 1 - job.owner, step.zone || "battle", filter, context);
   return collectRefs(owner, step.zone, filter, context);
@@ -4344,6 +4582,12 @@ function effectAmount(job, step) {
     amount = (step.sign || 1) * computeX(job) * (step.scale || 1);
   }
   if (step.amountFrom === "saved-power") amount = (step.sign || 1) * (job.context.savedPower || 0);
+  if (step.amountFrom === "prunedR") amount = (step.sign || 1) * (job.context.prunedR || 0) * 1000;
+  if (step.amountFrom === "void-lv-power") {
+    const lv = step.lv != null ? step.lv : 1;
+    const found = duel.players[job.owner].void.map((id) => cardById.get(id)).filter((card) => card && !isRushCard(card) && cardLevel(card) === lv);
+    amount = (step.sign || 1) * (found.length ? cardPower(found[0]) : 0);
+  }
   if (step.amountFrom === "saved-lv") amount = (step.sign || 1) * (job.context.savedLv || 0) * (step.scale || 1);
   if (step.amountFrom === "picked-power") amount = (step.sign || 1) * (job.context.savedPower || cardPower(cardById.get(job.context.focusId)));
   if (step.amountFrom === "battle-power") {
@@ -4464,15 +4708,24 @@ function watchVoid(id, owner, from, job) {
   queueWatch("ally-void", id, owner, cause);
 }
 
+function ampPower(unit, amount) {
+  if (!unit || !(amount < 0)) return amount;
+  const found = findByUid(unit.uid);
+  if (!found || found.key !== "van") return amount;
+  const amp = duel.players[found.playerIndex]?.powerAmp;
+  if (amp && amp.serial === duel.serial) return amount - amp.amount;
+  return amount;
+}
+
 function applyRef(job, step, ref) {
-  if (step.op === "prune") {
+  if (step.op === "prune" || step.op === "prune-self-foe") {
     const card = cardById.get(ref.id);
     job.context.savedName = card?.name || job.context.savedName;
     job.context.levelSum = (job.context.levelSum || 0) + cardLevel(card);
     const faced = unitFromRef(ref);
     if (faced?.faceDown) job.context.prunedSetLv = cardLevel(card);
     else job.context.prunedCharLv = cardLevel(card);
-    if (step.savePower) job.context.prunedPower = cardPower(card);
+    if (step.savePower || step.saveR) { job.context.prunedPower = cardPower(card); job.context.prunedR = cardRange(card); }
     const from = ref.area === "battle" || ref.area === "base" ? ref.area : ref.area;
     removeRef(ref);
     watchVoid(ref.id, ref.playerIndex, from, job);
@@ -4484,6 +4737,10 @@ function applyRef(job, step, ref) {
     const index = player.hand[ref.index] === ref.id ? ref.index : player.hand.indexOf(ref.id);
     const id = index >= 0 ? player.hand.splice(index, 1)[0] : ref.id;
     player.retreat.push(id);
+    const card = cardById.get(id);
+    job.context.discardedId = id;
+    job.context.savedPower = cardPower(card);
+    job.context.savedLv = cardLevel(card);
     queueWatch("retreat-discard", id, ref.playerIndex);
     duelLog(dt("fxDiscard", { card: fxNo(job), target: idNo(id) }));
     return;
@@ -4559,9 +4816,25 @@ function applyRef(job, step, ref) {
   }
   if (step.op === "to-bottom") {
     const player = duel.players[ref.playerIndex];
-    const pile = ref.area === "hand" ? player.hand : player.retreat;
-    const index = pile[ref.index] === ref.id ? ref.index : pile.indexOf(ref.id);
-    const id = index >= 0 ? pile.splice(index, 1)[0] : ref.id;
+    let id = ref.id;
+    if (ref.area === "battle" || ref.area === "base") {
+      const found = findByUid(ref.uid);
+      if (!found?.unit) return;
+      id = found.unit.id;
+      releaseAttached(found.unit);
+      if (found.key === "base") {
+        const index = player.base.findIndex((unit) => unit?.uid === ref.uid);
+        if (index >= 0) player.base.splice(index, 1);
+      } else if (player[found.key]?.uid === ref.uid) player[found.key] = null;
+    } else if (ref.area === "void") {
+      const pile = player.void;
+      const index = pile[ref.index] === ref.id ? ref.index : pile.indexOf(ref.id);
+      if (index >= 0) id = pile.splice(index, 1)[0];
+    } else {
+      const pile = ref.area === "hand" ? player.hand : player.retreat;
+      const index = pile[ref.index] === ref.id ? ref.index : pile.indexOf(ref.id);
+      if (index >= 0) id = pile.splice(index, 1)[0];
+    }
     player.library.push(id);
     noteBottom(ref.playerIndex);
     duelLog(dt("fxBottom", { card: fxNo(job), target: idNo(id) }));
@@ -4569,9 +4842,21 @@ function applyRef(job, step, ref) {
   }
   if (step.op === "to-hand") {
     const player = duel.players[ref.playerIndex];
-    const pile = ref.area === "void" ? player.void : player.retreat;
-    const index = pile[ref.index] === ref.id ? ref.index : pile.indexOf(ref.id);
-    const id = index >= 0 ? pile.splice(index, 1)[0] : ref.id;
+    let id = ref.id;
+    if (ref.area === "battle" || ref.area === "base") {
+      const found = findByUid(ref.uid);
+      if (!found?.unit) return;
+      id = found.unit.id;
+      releaseAttached(found.unit);
+      if (found.key === "base") {
+        const index = player.base.findIndex((unit) => unit?.uid === ref.uid);
+        if (index >= 0) player.base.splice(index, 1);
+      } else if (player[found.key]?.uid === ref.uid) player[found.key] = null;
+    } else {
+      const pile = ref.area === "void" ? player.void : player.retreat;
+      const index = pile[ref.index] === ref.id ? ref.index : pile.indexOf(ref.id);
+      if (index >= 0) id = pile.splice(index, 1)[0];
+    }
     player.hand.push(id);
     duelLog(dt("fxToHand", { card: fxNo(job), target: idNo(id) }));
     return;
@@ -4580,10 +4865,40 @@ function applyRef(job, step, ref) {
     attachSelfTo(job, unitFromRef(ref));
     return;
   }
+  if (step.op === "prune-attach") {
+    const host = findByUid(ref.attachOf)?.unit;
+    if (!host) return;
+    const index = host.attached?.[ref.index]?.id === ref.id ? ref.index : (host.attached || []).findIndex((item) => item.id === ref.id);
+    if (index < 0) return;
+    const item = host.attached.splice(index, 1)[0];
+    const card = cardById.get(item.id);
+    job.context.prunedPower = cardPower(card);
+    job.context.prunedR = cardRange(card);
+    const player = duel.players[item.owner];
+    player.void.push(item.id);
+    watchVoid(item.id, item.owner, "field", job);
+    duelLog(dt("fxPrune", { card: fxNo(job), target: idNo(item.id) }));
+    return;
+  }
+  if (step.op === "lose-block") {
+    const unit = unitFromRef(ref);
+    if (!unit) return;
+    unit.noBlock = duel.serial;
+    duelLog(dt("fxLock", { card: fxNo(job), target: idNo(unit.id) }));
+    return;
+  }
+  if (step.op === "acti-again-ally") {
+    const unit = unitFromRef(ref);
+    if (!unit) return;
+    const prior = unit.actiBonus && unit.actiBonus.serial === duel.serial ? unit.actiBonus.count : 0;
+    unit.actiBonus = { serial: duel.serial, count: prior + 1 };
+    duelLog(dt("fxActiAgain", { card: fxNo(job), target: idNo(unit.id) }));
+    return;
+  }
   const unit = unitFromRef(ref);
   if (!unit) return;
   const beforePower = unitPower(unit);
-  const amount = effectAmount(job, step);
+  const amount = ampPower(unit, effectAmount(job, step));
   unit.powerMod = (unit.powerMod || 0) + amount;
   watchPowerDown(unit, beforePower);
   duelLog(dt("fxPower", { card: fxNo(job), target: idNo(unit.id), amount: signNum(amount) }));
@@ -4680,6 +4995,7 @@ function watchPowerDown(unit, before) {
   const found = findByUid(unit.uid);
   if (!found) return;
   queueWatch("ally-power-down", unit.id, found.playerIndex);
+  queueWatch("foe-power-down", unit.id, found.playerIndex);
   const job = duel.fx?.[0];
   if (job && job.owner !== found.playerIndex) queueWatch("host-power-down", unit.id, found.playerIndex);
 }
@@ -4690,7 +5006,7 @@ function hitLogged(job, step, unit) {
     return "ok";
   }
   const before = unitPower(unit);
-  const amount = effectAmount(job, step);
+  const amount = ampPower(unit, effectAmount(job, step));
   unit.powerMod = (unit.powerMod || 0) + amount;
   watchPowerDown(unit, before);
   if (amount > 0) noteRaised(unit, before);
@@ -4703,6 +5019,9 @@ function hitLogged(job, step, unit) {
 function emptySlots(playerIndex, to) {
   const player = duel.players[playerIndex];
   const slots = [];
+  if (to === "van" && !player.van) slots.push({ area: "battle", key: "van" });
+  if (to === "wing") ["wing0", "wing1"].forEach((key) => { if (!player[key]) slots.push({ area: "battle", key }); });
+  if (to === "rear" && !player.rear) slots.push({ area: "battle", key: "rear" });
   if (to === "battle" || to === "field") {
     BATTLE_KEYS.forEach((key) => {
       if (!player[key]) slots.push({ area: "battle", key });
@@ -4827,6 +5146,8 @@ function finishPlay(job, step, slot) {
     queueCardFx(job.heldDest, unit.uid, "enter", { from: job.context.placedFrom || "" });
     queueWatch("ally-enter", unit.id, job.heldDest);
     queueWatch("foe-enter", unit.id, job.heldDest);
+    queueWatch("self-place", unit.id, job.heldDest);
+    queueWatch("ally-place", unit.id, job.heldDest);
   }
   return duel.winner !== null ? "stop" : "ok";
 }
@@ -4962,6 +5283,13 @@ function runMoveZone(job, step) {
 function dumpLook(job, step, keepIndex) {
   const player = duel.players[job.owner];
   let keptId = "";
+  if (step.nameDiffers && keepIndex < 0) {
+    player.library.unshift(...job.looked);
+    job.looked = null;
+    markOnce(job);
+    duelLog(dt("fxLookNone", { card: fxNo(job) }));
+    return duel.winner !== null ? "stop" : "ok";
+  }
   (job.looked || []).forEach((id, index) => {
     if (index === keepIndex) {
       if (step.to === "field") {
@@ -5004,6 +5332,10 @@ function runLook(job, step) {
     if (Array.isArray(step.featureAny) && step.featureAny.length) {
       const feats = String(c.feature || "").split(/[\/,·、|]+/).map((x) => x.trim());
       if (!step.featureAny.some((f) => feats.includes(f))) return false;
+    }
+    if (step.nameDiffers) {
+      const names = BATTLE_KEYS.map((key) => player[key]).filter((unit) => unit && !unit.faceDown).map((unit) => cardById.get(unit.id)?.name || "");
+      if (names.includes(c.name || "")) return false;
     }
     return cardOk(c, null, { feature: step.feature, lvExact: step.lvExact, lvMin: step.lvMin, lvMax: step.lvMax }, job.context);
   };
@@ -5063,9 +5395,10 @@ function runAssault(job) {
 function runBonusAttack(job) {
   const unit = findByUid(job.uid)?.unit;
   if (!unit) return "ok";
-  unit.bonusAttack = "character";
+  const step = job.script.steps[job.step];
+  unit.bonusAttack = step?.scope === "any" ? "any" : "character";
   markOnce(job);
-  duelLog(dt("fxBonus", { card: fxNo(job) }));
+  duelLog(dt(step?.scope === "any" ? "fxBonusAny" : "fxBonus", { card: fxNo(job) }));
   return "ok";
 }
 
@@ -5306,6 +5639,8 @@ function finishAttachBetween(job, hostRef) {
   host.attached = host.attached || [];
   host.attached.push({ id, owner: job.owner });
   const found = findByUid(host.uid);
+  job.context.focusId = host.id;
+  job.context.focusOwner = hostRef.playerIndex;
   queueOnCarrier(found, id, "enter", "hand");
   queueWatch("attach", id, job.owner);
   markOnce(job);
@@ -5324,7 +5659,7 @@ function runAttachBetween(job, step) {
     job.heldAttachId = hands[0].id;
     job.heldAttachIndex = hands[0].index;
   }
-  const hosts = fieldHosts();
+  const hosts = fieldHosts().filter((ref) => step.side !== "self" || ref.playerIndex === job.owner);
   if (!hosts.length) {
     duelLog(dt("fxNone"));
     return "ok";
@@ -5444,7 +5779,7 @@ function runAttachFrom(job, step) {
   const onField = !!(found?.unit && found.unit.id === job.script.cardId && (step.from || "field") === "field");
   if (!onField) job.attachFrom = step.from && step.from !== "field" ? step.from : "retreat";
   let refs = hostRefsFor(job, step);
-  if (onField) refs = refs.filter((ref) => ref.uid !== found.unit.uid);
+  if (found?.unit && refs.some((ref) => ref.uid === found.unit.uid)) refs = refs.filter((ref) => ref.uid !== found.unit.uid);
   if (!refs.length) {
     duelLog(dt("fxNone"));
     return step.cost ? "fail" : "ok";
@@ -5457,7 +5792,19 @@ function runAttachFrom(job, step) {
 function finishAttachFoe(job, ref) {
   const host = findByUid(job.uid)?.unit;
   const found = findByUid(ref.uid);
-  if (!host || !found?.unit) return "fail";
+  if (!host) return "fail";
+  if (!found?.unit) {
+    if (ref.area !== "retreat" && ref.area !== "void") return "fail";
+    const owner = duel.players[ref.playerIndex];
+    const pile = ref.area === "void" ? owner.void : owner.retreat;
+    const index = pile[ref.index] === ref.id ? ref.index : pile.indexOf(ref.id);
+    if (index < 0) return "fail";
+    const taken = pile.splice(index, 1)[0];
+    stickOnto(host, taken, job.owner, ref.area);
+    markOnce(job);
+    duelLog(dt("fxAttach", { card: idNo(taken), target: idNo(host.id) }));
+    return "ok";
+  }
   const id = found.unit.id;
   releaseAttached(found.unit);
   if (found.key === "base") found.player.base.splice(found.index, 1);
@@ -5471,7 +5818,7 @@ function finishAttachFoe(job, ref) {
 function runAttachFoe(job, step) {
   const host = findByUid(job.uid)?.unit;
   if (!host) return "fail";
-  const refs = collectRefs(1 - job.owner, "battle", filterOf(step), stepContext(job));
+  const refs = collectRefs(1 - job.owner, step.zone || "battle", filterOf(step), stepContext(job));
   if (!refs.length) {
     duelLog(dt("fxNone"));
     return step.cost ? "fail" : "ok";
@@ -6293,8 +6640,8 @@ function runRetarget(job) {
 }
 
 function runPlaceThat(job, step) {
-  const id = job.context.shownId || job.context.focusId;
-  const who = job.context.shownId ? job.owner : (Number.isInteger(job.context.focusOwner) ? job.context.focusOwner : job.owner);
+  const id = job.context.shownId || job.context.discardedId || job.context.focusId;
+  const who = (job.context.shownId || job.context.discardedId) ? job.owner : (Number.isInteger(job.context.focusOwner) ? job.context.focusOwner : job.owner);
   if (!id) {
     duelLog(dt("fxNone"));
     return step.cost ? "fail" : "ok";
@@ -6423,11 +6770,13 @@ function runRevealHand(job) {
   job.context.shownId = id;
   markOnce(job);
   duelLog(dt("fxLook", { card: fxNo(job), target: idNo(id) }));
+  queueWatch("revealed-hand", id, 1 - job.owner);
+  queueWatch("ally-reveal", id, 1 - job.owner);
   return "ok";
 }
 
 function runRevealOwn(job, step) {
-  const refs = collectRefs(job.owner, "hand", { kind: "character", color: step.color }, stepContext(job));
+  const refs = collectRefs(job.owner, "hand", filterOf(step), stepContext(job));
   if (!refs.length) {
     duelLog(dt("fxNone"));
     return step.cost ? "fail" : "ok";
@@ -6436,6 +6785,8 @@ function runRevealOwn(job, step) {
     job.context.shownId = ref.id;
     job.context.shownLevel = cardLevel(cardById.get(ref.id));
     duelLog(dt("fxLook", { card: fxNo(job), target: idNo(ref.id) }));
+    queueWatch("revealed-hand", ref.id, job.owner);
+    queueWatch("ally-reveal", ref.id, job.owner);
     return "ok";
   };
   if (refs.length === 1) return keep(refs[0]);
@@ -6814,6 +7165,8 @@ function resolveFxPick(job, step, choice) {
   if (step?.op === "reveal-own" && choice.ref) {
     job.context.shownId = choice.ref.id;
     job.context.shownLevel = cardLevel(cardById.get(choice.ref.id));
+    queueWatch("revealed-hand", choice.ref.id, job.owner);
+    queueWatch("ally-reveal", choice.ref.id, job.owner);
     return "ok";
   }
   if (step?.op === "to-top" && choice.ref) return finishToTop(job, choice.ref);
@@ -6855,6 +7208,408 @@ function resolveFxPick(job, step, choice) {
   }
   if (step?.op === "prune-also") return finishPruneAlso(job, choice);
   return "";
+}
+
+function finishFlipSet(job, ref) {
+  const found = findByUid(ref.uid);
+  if (!found?.unit || !found.unit.faceDown) return "fail";
+  found.unit.faceDown = false;
+  markOnce(job);
+  duelLog(dt("fxPlace", { card: fxNo(job), target: idNo(found.unit.id), zone: dt("zoneBase") }));
+  queueCardFx(job.owner, found.unit.uid, "enter", { from: "base" });
+  return "ok";
+}
+
+function runFlipSet(job, step) {
+  const refs = collectRefs(job.owner, "base", { kind: "set" }, stepContext(job));
+  if (!refs.length) {
+    duelLog(dt("fxNone"));
+    return step.cost ? "fail" : "ok";
+  }
+  if (refs.length === 1) return finishFlipSet(job, refs[0]);
+  return askFx(job, refs, "pick");
+}
+
+function finishAttachMany(job, ref) {
+  const step = job.script.steps[job.step];
+  const owner = job.owner;
+  const from = step.from || "hand";
+  let host = findByUid(job.context.attachHost)?.unit || null;
+  if (job.context.attachStage === "host") {
+    if (!ref) return "fail";
+    job.context.attachHost = ref.uid;
+    job.context.attachStage = "cards";
+    host = findByUid(ref.uid)?.unit || null;
+  } else if (ref && host) {
+    const id = takeListed(ref);
+    if (id) {
+      stickOnto(host, id, owner, from);
+      job.context.attachCount = (job.context.attachCount || 0) + 1;
+      duelLog(dt("fxAttach", { card: idNo(id), target: idNo(host.id) }));
+    }
+  }
+  if (!host) return "fail";
+  if ((job.context.attachCount || 0) >= (step.n || 1)) {
+    markOnce(job);
+    return "ok";
+  }
+  const refs = collectRefs(owner, from, filterOf(step), stepContext(job));
+  if (!refs.length) {
+    if (!job.context.attachCount) return step.cost ? "fail" : "ok";
+    markOnce(job);
+    return "ok";
+  }
+  if (refs.length === 1) return finishAttachMany(job, refs[0]);
+  return askFx(job, refs, "pick");
+}
+
+function runAttachMany(job, step) {
+  const owner = job.owner;
+  job.context.attachCount = 0;
+  if (step.hostSelf) {
+    const host = findByUid(job.uid)?.unit;
+    if (!host) {
+      duelLog(dt("fxNone"));
+      return step.cost ? "fail" : "ok";
+    }
+    job.context.attachHost = host.uid;
+    job.context.attachStage = "cards";
+    return finishAttachMany(job, null);
+  }
+  const hostFilter = { kind: "character", ...(step.hostFilter || {}) };
+  const hosts = collectRefs(owner, "field", hostFilter, stepContext(job));
+  if (!hosts.length) {
+    duelLog(dt("fxNone"));
+    return step.cost ? "fail" : "ok";
+  }
+  if (hosts.length === 1) {
+    job.context.attachHost = hosts[0].uid;
+    job.context.attachStage = "cards";
+    return finishAttachMany(job, null);
+  }
+  job.context.attachStage = "host";
+  return askFx(job, hosts, "pick");
+}
+
+function finishMoveFoeBase(job, ref) {
+  const found = findByUid(ref.uid);
+  if (!found?.unit || found.key === "base") return "fail";
+  const player = found.player;
+  if (player.base.length >= 6) {
+    duelLog(dt("baseFull"));
+    return "fail";
+  }
+  player[found.key] = null;
+  player.base.push(found.unit);
+  job.context.movedUid = found.unit.uid;
+  queueCardFx(found.playerIndex, found.unit.uid, "move", {});
+  queueWatch("ally-move", found.unit.id, found.playerIndex);
+  queueWatch("foe-move", found.unit.id, found.playerIndex);
+  noteBase(found.playerIndex, found.unit);
+  markOnce(job);
+  duelLog(dt("fxMove", { card: fxNo(job), target: idNo(found.unit.id), zone: dt("zoneBase") }));
+  return "ok";
+}
+
+function runMoveFoeBase(job, step) {
+  const refs = collectRefs(1 - job.owner, "battle", { kind: "character", block: true }, stepContext(job));
+  if (!refs.length) {
+    duelLog(dt("fxNone"));
+    return step.cost ? "fail" : "ok";
+  }
+  if (refs.length === 1) return finishMoveFoeBase(job, refs[0]);
+  return askFx(job, refs, "pick");
+}
+
+function runMoveTargetRear(job) {
+  const enemy = duel.players[1 - job.owner];
+  const target = duel.strike?.targetKey ? enemy[duel.strike.targetKey] : null;
+  if (!target || target.faceDown) {
+    duelLog(dt("fxNone"));
+    return "ok";
+  }
+  const found = findByUid(target.uid);
+  if (!found?.unit) {
+    duelLog(dt("fxNone"));
+    return "ok";
+  }
+  if (found.key === "rear") return "ok";
+  if (enemy.rear) {
+    duelLog(dt("occupied"));
+    return "ok";
+  }
+  enemy[found.key] = null;
+  enemy.rear = found.unit;
+  job.context.movedUid = found.unit.uid;
+  markOnce(job);
+  duelLog(dt("fxMove", { card: fxNo(job), target: idNo(found.unit.id), zone: moveSlotLabel("rear") }));
+  return "ok";
+}
+
+function runLoseBlock(job, step) {
+  const refs = collectRefs(1 - job.owner, "battle", { kind: "character" }, stepContext(job));
+  if (!refs.length) {
+    duelLog(dt("fxNone"));
+    return step.cost ? "fail" : "ok";
+  }
+  if (refs.length === 1) {
+    applyRef(job, step, refs[0]);
+    markOnce(job);
+    return "ok";
+  }
+  return askFx(job, refs, "pick");
+}
+
+function runActiAgainAlly(job, step) {
+  const refs = collectRefs(job.owner, "field", { kind: "character", feature: step.feature, differentName: true }, stepContext(job));
+  if (!refs.length) {
+    duelLog(dt("fxNone"));
+    return step.cost ? "fail" : "ok";
+  }
+  if (refs.length === 1) {
+    applyRef(job, step, refs[0]);
+    markOnce(job);
+    return "ok";
+  }
+  return askFx(job, refs, "pick");
+}
+
+function runSelfHand(job) {
+  const found = findByUid(job.uid);
+  if (found?.unit) {
+    const player = found.player;
+    if (found.unit.id === job.script.cardId) {
+      const id = found.unit.id;
+      releaseAttached(found.unit);
+      if (found.key === "base") player.base.splice(found.index, 1);
+      else player[found.key] = null;
+      player.hand.push(id);
+      markOnce(job);
+      duelLog(dt("fxToHand", { card: fxNo(job), target: idNo(id) }));
+      return "ok";
+    }
+    const index = (found.unit.attached || []).findIndex((item) => item.id === job.script.cardId && item.owner === job.owner);
+    if (index >= 0) {
+      const item = found.unit.attached.splice(index, 1)[0];
+      duel.players[item.owner].hand.push(item.id);
+      markOnce(job);
+      duelLog(dt("fxToHand", { card: fxNo(job), target: idNo(item.id) }));
+      return "ok";
+    }
+  }
+  duelLog(dt("fxNone"));
+  return "ok";
+}
+
+function finishPrunePairLv(job, ref) {
+  const owner = job.owner;
+  if (!job.context.pairLvA) {
+    if (!ref) return "fail";
+    const lv = cardLevel(cardById.get(ref.id));
+    applyRef(job, { op: "prune" }, ref);
+    job.context.pairLvA = lv;
+    const refs2 = collectRefs(1 - owner, "battle", { kind: "character", lvExact: lv }, stepContext(job));
+    if (!refs2.length) {
+      markOnce(job);
+      return "ok";
+    }
+    if (refs2.length === 1) return finishPrunePairLv(job, refs2[0]);
+    return askFx(job, refs2, "pick");
+  }
+  if (!ref) return "ok";
+  applyRef(job, { op: "prune" }, ref);
+  markOnce(job);
+  return "ok";
+}
+
+function runPrunePairLv(job, step) {
+  const all = collectRefs(job.owner, "retreat", { kind: "character", feature: step.feature }, stepContext(job));
+  const foeLvs = new Set(collectRefs(1 - job.owner, "battle", { kind: "character" }, stepContext(job)).map((ref) => cardLevel(cardById.get(ref.id))));
+  const refs = all.filter((ref) => foeLvs.has(cardLevel(cardById.get(ref.id))));
+  if (!refs.length) {
+    duelLog(dt("fxNone"));
+    return step.cost ? "fail" : "ok";
+  }
+  if (refs.length === 1) return finishPrunePairLv(job, refs[0]);
+  return askFx(job, refs, "pick");
+}
+
+function runPruneSelfFoe(job, step) {
+  const found = findByUid(job.uid);
+  if (found?.unit) {
+    const id = found.unit.id;
+    voidAttachments(found.unit, job);
+    if (found.key === "base") found.player.base.splice(found.index, 1);
+    else found.player[found.key] = null;
+    found.player.void.push(id);
+    watchVoid(id, found.playerIndex, found.area, job);
+    duelLog(dt("fxPrune", { card: fxNo(job), target: idNo(id) }));
+  }
+  const refs = collectRefs(1 - job.owner, "field", { kind: "character", lvMax: step.lvMax != null ? step.lvMax : 4 }, stepContext(job));
+  if (!refs.length) {
+    markOnce(job);
+    return "ok";
+  }
+  if (refs.length === 1) {
+    applyRef(job, step, refs[0]);
+    markOnce(job);
+    return "ok";
+  }
+  return askFx(job, refs, "pick");
+}
+
+function runPruneAttach(job, step) {
+  const host = findByUid(job.uid)?.unit;
+  if (!host || host.id !== job.script.cardId) {
+    duelLog(dt("fxNone"));
+    return step.cost ? "fail" : "ok";
+  }
+  const refs = (host.attached || [])
+    .map((item, index) => ({ id: item.id, playerIndex: item.owner, area: "attach", attachOf: host.uid, index, owner: item.owner }))
+    .filter((item) => item.owner === job.owner);
+  if (!refs.length) {
+    duelLog(dt("fxNone"));
+    return step.cost ? "fail" : "ok";
+  }
+  if (refs.length === 1) {
+    applyRef(job, step, refs[0]);
+    markOnce(job);
+    return "ok";
+  }
+  return askFx(job, refs, "pick");
+}
+
+function finishPowerBoth(job, ref) {
+  const step = job.script.steps[job.step];
+  const self = findByUid(job.uid)?.unit;
+  const foeUnit = unitFromRef(ref);
+  if (!self || !foeUnit) return "fail";
+  const amount = effectAmount(job, step);
+  const beforeSelf = unitPower(self);
+  self.powerMod = (self.powerMod || 0) + amount;
+  watchPowerDown(self, beforeSelf);
+  const beforeFoe = unitPower(foeUnit);
+  foeUnit.powerMod = (foeUnit.powerMod || 0) + ampPower(foeUnit, amount);
+  watchPowerDown(foeUnit, beforeFoe);
+  retreatIfZero(self, job);
+  retreatIfZero(foeUnit, job);
+  markOnce(job);
+  duelLog(dt("fxPower", { card: fxNo(job), target: idNo(foeUnit.id), amount: signNum(amount) }));
+  return "ok";
+}
+
+function runPowerBoth(job, step) {
+  const self = findByUid(job.uid)?.unit;
+  const refs = collectRefs(1 - job.owner, "battle", { kind: "character" }, stepContext(job));
+  if (!self || !refs.length) {
+    duelLog(dt("fxNone"));
+    return step.cost ? "fail" : "ok";
+  }
+  if (refs.length === 1) return finishPowerBoth(job, refs[0]);
+  return askFx(job, refs, "pick");
+}
+
+function finishPlayMany(job, choice) {
+  const step = job.script.steps[job.step];
+  const player = duel.players[job.owner];
+  if (!choice || choice.pass) {
+    markOnce(job);
+    return "ok";
+  }
+  const id = choice.ref ? takeListed(choice.ref) : "";
+  if (!id) {
+    markOnce(job);
+    return "ok";
+  }
+  const slots = emptySlots(job.owner, "battle");
+  let slot = slots[0] || null;
+  if (!slot) {
+    if (player.base.length < 6) slot = { area: "base", key: "base" };
+    else {
+      player.retreat.push(id);
+      duelLog(dt("fxNone"));
+      markOnce(job);
+      return "ok";
+    }
+  }
+  const unit = freshUnit(id);
+  if (slot.area === "base") player.base.push(unit);
+  else player[slot.key] = unit;
+  queueCardFx(job.owner, unit.uid, "enter", { from: "retreat" });
+  queueWatch("ally-enter", unit.id, job.owner);
+  queueWatch("foe-enter", unit.id, job.owner);
+  queueWatch("self-place", unit.id, job.owner);
+  queueWatch("ally-place", unit.id, job.owner);
+  job.context.playCount = (job.context.playCount || 0) + 1;
+  if (job.context.playCount >= (step.n || 1)) {
+    markOnce(job);
+    return "ok";
+  }
+  const refs = collectRefs(job.owner, "retreat", filterOf(step), stepContext(job));
+  if (!refs.length) {
+    markOnce(job);
+    return "ok";
+  }
+  const options = refs.map((ref) => ({ ref, label: refLabel(ref) }));
+  options.push({ pass: true, label: dt("fxPass") });
+  return askOptions(job, options);
+}
+
+function runPlayMany(job, step) {
+  job.context.playCount = 0;
+  const refs = collectRefs(job.owner, "retreat", filterOf(step), stepContext(job));
+  if (!refs.length) {
+    duelLog(dt("fxNone"));
+    return step.cost ? "fail" : "ok";
+  }
+  const options = refs.map((ref) => ({ ref, label: refLabel(ref) }));
+  options.push({ pass: true, label: dt("fxPass") });
+  return askOptions(job, options);
+}
+
+function finishToBottomMany(job, ref) {
+  const step = job.script.steps[job.step];
+  const owner = step.fromSide === "foe" ? 1 - job.owner : job.owner;
+  const from = step.from || "retreat";
+  if (ref) {
+    applyRef(job, step, ref);
+    job.context.bottomLeft = (job.context.bottomLeft || 0) - 1;
+  }
+  if ((job.context.bottomLeft || 0) <= 0) {
+    markOnce(job);
+    return "ok";
+  }
+  const refs = collectRefs(owner, from, filterOf(step), stepContext(job));
+  if (refs.length <= job.context.bottomLeft) {
+    refs.forEach((item) => applyRef(job, step, item));
+    markOnce(job);
+    return "ok";
+  }
+  return askFx(job, refs, "pick");
+}
+
+function runToBottomMany(job, step) {
+  const owner = step.fromSide === "foe" ? 1 - job.owner : job.owner;
+  const from = step.from || "retreat";
+  const refs = collectRefs(owner, from, filterOf(step), stepContext(job));
+  if (!refs.length) {
+    duelLog(dt("fxNone"));
+    return step.cost ? "fail" : "ok";
+  }
+  job.context.bottomLeft = step.n || 1;
+  if (refs.length <= job.context.bottomLeft) {
+    refs.forEach((item) => applyRef(job, step, item));
+    markOnce(job);
+    return "ok";
+  }
+  return askFx(job, refs, "pick");
+}
+
+function runPowerDownAmp(job, step) {
+  duel.players[1 - job.owner].powerAmp = { serial: duel.serial, amount: step.amount || 0 };
+  markOnce(job);
+  duelLog(dt("fxPower", { card: fxNo(job), target: moveSlotLabel("van"), amount: signNum(-(step.amount || 0)) }));
+  return "ok";
 }
 
 function runStep(job, step) {
@@ -6959,6 +7714,31 @@ function runStep(job, step) {
   if (step.op === "attach-self") return runAttachSelf(job, step);
   if (step.op === "prune-focus") return runPruneFocus(job);
   if (step.op === "prune-moved") return runPruneMoved(job);
+  if (step.op === "flip-set") return runFlipSet(job, step);
+  if (step.op === "attach-many") return runAttachMany(job, step);
+  if (step.op === "move-foe-base") return runMoveFoeBase(job, step);
+  if (step.op === "move-target-rear") return runMoveTargetRear(job);
+  if (step.op === "prune-pair-lv") return runPrunePairLv(job, step);
+  if (step.op === "prune-self-foe") return runPruneSelfFoe(job, step);
+  if (step.op === "prune-attach") return runPruneAttach(job, step);
+  if (step.op === "power-both") return runPowerBoth(job, step);
+  if (step.op === "play-many") return runPlayMany(job, step);
+  if (step.op === "lose-block") return runLoseBlock(job, step);
+  if (step.op === "acti-again-ally") return runActiAgainAlly(job, step);
+  if (step.op === "self-hand") return runSelfHand(job);
+  if (step.op === "power-down-amp") return runPowerDownAmp(job, step);
+  if (step.op === "to-bottom" && step.all) {
+    const owner = step.fromSide === "foe" ? 1 - job.owner : job.owner;
+    const refs = collectRefs(owner, step.from || "void", filterOf(step), stepContext(job));
+    if (!refs.length) {
+      duelLog(dt("fxNone"));
+      return step.cost ? "fail" : "ok";
+    }
+    refs.forEach((ref) => applyRef(job, step, ref));
+    markOnce(job);
+    return "ok";
+  }
+  if (step.op === "to-bottom" && (step.n || 0) > 1 && !step.all) return runToBottomMany(job, step);
   if (step.op === "retreat-unit" && step.target && duel.strike?.targetKey) {
     const key = duel.strike.targetKey;
     const unit = duel.players[1 - job.owner][key];
@@ -6983,6 +7763,50 @@ function runStep(job, step) {
     }
   }
   if (step.op === "retreat-unit" && step.frontOnly && findByUid(job.uid)?.key !== "van") return "ok";
+  if (step.op === "range-set" && step.side === "focus") {
+    const focused = focusFieldUnit(job);
+    if (!focused) {
+      duelLog(dt("fxNone"));
+      return "ok";
+    }
+    applyRef(job, step, focused.ref);
+    markOnce(job);
+    return "ok";
+  }
+  if (step.op === "range-set" && step.side === "all-foe-wing") {
+    const refs = collectRefs(1 - job.owner, "wing", { kind: "character" }, stepContext(job));
+    if (!refs.length) {
+      duelLog(dt("fxNone"));
+      return "ok";
+    }
+    refs.forEach((ref) => applyRef(job, step, ref));
+    markOnce(job);
+    return "ok";
+  }
+  if (step.op === "range" && step.side === "all-self-battle") {
+    const refs = collectRefs(job.owner, step.zone || "battle", filterOf(step), stepContext(job));
+    if (!refs.length) {
+      duelLog(dt("fxNone"));
+      return "ok";
+    }
+    const amount = effectAmount(job, step);
+    refs.forEach((ref) => {
+      const unit = unitFromRef(ref);
+      if (!unit) return;
+      unit.rangeMod = (unit.rangeMod || 0) + amount;
+      duelLog(dt("fxRange", { card: fxNo(job), target: idNo(unit.id), n: amount }));
+    });
+    markOnce(job);
+    return "ok";
+  }
+  if (step.op === "to-hand" && step.focus) {
+    const focused = focusFieldUnit(job);
+    if (!focused) {
+      duelLog(dt("fxNone"));
+      return "ok";
+    }
+    return bounceToHand(job, focused.ref);
+  }
   if (step.op === "power" && (step.side === "focus" || step.side === "shown")) {
     const focused = step.side === "shown" ? findByUid(job.context.shownUid) : focusFieldUnit(job);
     return hitLogged(job, step, focused?.unit || focused);
@@ -7010,7 +7834,7 @@ function runStep(job, step) {
       const unit = unitFromRef(ref);
       if (!unit) return;
       const beforePower = unitPower(unit);
-      unit.powerMod = (unit.powerMod || 0) + amount;
+      unit.powerMod = (unit.powerMod || 0) + ampPower(unit, amount);
       watchPowerDown(unit, beforePower);
       retreatIfZero(unit, job);
     });
@@ -7029,7 +7853,7 @@ function runStep(job, step) {
       const unit = unitFromRef(ref);
       if (!unit) return;
       const beforePower = unitPower(unit);
-      unit.powerMod = (unit.powerMod || 0) + amount;
+      unit.powerMod = (unit.powerMod || 0) + ampPower(unit, amount);
       watchPowerDown(unit, beforePower);
       retreatIfZero(unit, job);
     });
@@ -7266,7 +8090,11 @@ function queueWatch(when, focusId, actor, cause) {
       if (!leaving && script.zone && !watchZone(script.zone, place)) return;
       if (script.byYou && place.owner !== actor) return;
       if (script.byFeature && !`${cause.feature || ""}`.toLowerCase().includes(script.byFeature.toLowerCase())) return;
-      if (script.allyFeature && !(cardById.get(focusId)?.feature || "").toLowerCase().includes(script.allyFeature.toLowerCase())) return;
+      if (script.allyFeature || (script.allyFeatures && script.allyFeatures.length)) {
+        const wanted = (script.allyFeatures && script.allyFeatures.length ? script.allyFeatures : [script.allyFeature]).filter(Boolean);
+        const got = cardById.get(focusId)?.feature || "";
+        if (!wanted.some((feat) => got.toLowerCase().includes(feat.toLowerCase()))) return;
+      }
       if (script.allyColor && cardById.get(focusId)?.attribute !== script.allyColor) return;
       if (script.fromZone) {
         const from = cause.from || "";
@@ -7294,6 +8122,7 @@ function queueWatch(when, focusId, actor, cause) {
       pushFx({ script, owner: place.owner, uid: place.uid, handIndex: place.handIndex, context: { enteredLv: cardLevel(cardById.get(focusId)), focusId, focusOwner: actor, raised: cause.raised || 0, attachSeen: cause.attachSeen, attachId: cause.attachId, savedPower: fresh?.power || 0, savedUid: fresh?.uid || "" }, step: 0, nonce });
     });
   };
+  duel.watchFocus = { id: focusId, owner: actor };
   eachCarrier((place) => {
     if (personal.includes(when) && place.id !== focusId) return;
     if (when === "weakness" && place.owner !== actor) return;
@@ -7301,6 +8130,9 @@ function queueWatch(when, focusId, actor, cause) {
     if (when.startsWith("ally") && when !== "ally-stat-up" && (place.owner !== actor || place.id === focusId)) return;
     if (when.startsWith("foe") && place.owner === actor) return;
     if (when === "self-power-up" && place.id !== focusId) return;
+    if ((when === "revealed-hand" || when === "self-place") && place.id !== focusId) return;
+    if (when === "host-win" && (!place.attached || place.unit?.id !== focusId)) return;
+    if (when === "timeline-up" && place.owner !== actor) return;
     if (when === "host-power-down" && (!place.attached || place.unit?.id !== focusId)) return;
     if ((when === "attached" || when === "would-attach") && (place.attached || place.id !== focusId)) return;
     if (when === "follow-retreat" && place.id !== focusId) return;
@@ -7312,6 +8144,7 @@ function queueWatch(when, focusId, actor, cause) {
     const mirror = !place.attached && place.unit?.copySerial === duel.serial ? cardById.get(place.unit.copyId) : null;
     if (mirror && mirror.id !== place.id) visitCard(place, mirror, true);
   });
+  duel.watchFocus = null;
 }
 
 function settleFx(outcome) {
@@ -7332,6 +8165,10 @@ function pickFx(index) {
   const job = duel.fx?.[0];
   const step = job?.script.steps[job.step];
   duel.pending = null;
+  if (choice?.pass && step?.op === "play-many") {
+    settleFx(finishPlayMany(job, null));
+    return;
+  }
   if (choice?.pass && step?.any && step?.op === "attach-retreat") {
     settleFx(finishAttach(job));
     return;
@@ -7408,6 +8245,34 @@ function pickFx(index) {
   }
   if (step?.op === "attach-hand") {
     settleFx(finishAttachHand(job, choice.ref));
+    return;
+  }
+  if (step?.op === "attach-many") {
+    settleFx(finishAttachMany(job, choice.ref));
+    return;
+  }
+  if (step?.op === "flip-set") {
+    settleFx(finishFlipSet(job, choice.ref));
+    return;
+  }
+  if (step?.op === "move-foe-base") {
+    settleFx(finishMoveFoeBase(job, choice.ref));
+    return;
+  }
+  if (step?.op === "prune-pair-lv") {
+    settleFx(finishPrunePairLv(job, choice.ref));
+    return;
+  }
+  if (step?.op === "power-both") {
+    settleFx(finishPowerBoth(job, choice.ref));
+    return;
+  }
+  if (step?.op === "play-many") {
+    settleFx(finishPlayMany(job, choice));
+    return;
+  }
+  if (step?.op === "to-bottom" && (step.n || 0) > 1 && !step.all) {
+    settleFx(finishToBottomMany(job, choice.ref));
     return;
   }
   if (step?.op === "attach-between") {
@@ -8546,7 +9411,7 @@ function interceptors() {
   const enemy = foe();
   return BATTLE_KEYS.filter((key) => {
     const unit = enemy[key];
-    if (!unit || unit.faceDown || !legal.has(key) || unit.blockUsed === duel.serial) return false;
+    if (!unit || unit.faceDown || !legal.has(key) || unit.blockUsed === duel.serial || unit.noBlock === duel.serial) return false;
     if (!duel.strike.breach && key === duel.strike.targetKey) return false;
     return cardHasBlock(cardById.get(unit.id)) || unitHas(unit, "block");
   }).map((key) => ({ key, unit: enemy[key] }));
@@ -8696,6 +9561,7 @@ function finishStrike() {
       enemy[targetKey] = null;
       queueWatch("win", attacker.id, duel.turn);
       queueWatch("ally-win", attacker.id, duel.turn, { attacking: true });
+      queueWatch("host-win", attacker.id, duel.turn);
       duelLog(dt("winFight", { a: attackCard?.card_no, ap: attackPower, b: defendCard?.card_no, bp: defendPower }));
       if (unitHas(attacker, "assault") && strikeBreach(player, attackCard?.card_no || attacker.id, unitHas(attacker, "onslaught") ? 2 : 1)) return;
     } else if (attackPower < defendPower) {
@@ -8703,6 +9569,7 @@ function finishStrike() {
       player[fromKey] = null;
       queueWatch("win", defender.id, 1 - duel.turn);
       queueWatch("ally-win", defender.id, 1 - duel.turn);
+      queueWatch("host-win", defender.id, 1 - duel.turn);
       duelLog(dt("winFight", { a: defendCard?.card_no, ap: defendPower, b: attackCard?.card_no, bp: attackPower }));
     } else {
       queueWatch("ally-lose", defender.id, 1 - duel.turn);
@@ -8715,6 +9582,14 @@ function finishStrike() {
       }
       duelLog(dt("tie", { a: attackCard?.card_no, b: defendCard?.card_no }));
     }
+  }
+  if (duel.winner === null && attacker?.bonusAttack === "any" && player[fromKey] === attacker) {
+    afterFight(() => {
+      attacker.bonusAttack = "";
+      attacker.attacked = false;
+      advanceBattle();
+    });
+    return;
   }
   if (duel.winner === null && attacker?.bonusAttack === "character" && player[fromKey] === attacker) {
     afterFight(() => {
@@ -8742,7 +9617,10 @@ function finishStrike() {
 function strikeBreach(player, cardNo, times = 1) {
   for (let count = 0; count < times; count += 1) {
     const impact = player.impact.shift();
-    if (impact) player.timeline.push(impact);
+    if (impact) {
+      player.timeline.push(impact);
+      queueWatch("timeline-up", null, duel.turn);
+    }
     duelLog(dt("breach", { card: cardNo, n: player.timeline.length }));
     if (player.timeline.length >= 9) {
       duel.winner = duel.turn;
@@ -8764,6 +9642,7 @@ function skipAttack() {
 }
 
 function startDiscard() {
+  if (duel.winner !== null) return;
   if (!duel.counterPhaseDone && duel.winner === null) {
     duel.counterPhaseDone = true;
     openCounter("phase", () => startDiscard());
@@ -9860,6 +10739,11 @@ function botAttack() {
 
 function botAct() {
   const pending = duel.pending?.type;
+  if (pending === "notice") {
+    duel.pending = null;
+    pumpFx();
+    return;
+  }
   if (pending === "effect" || pending === "acti-pick") {
     const options = duel.pending.options || [];
     const play = options.findIndex((opt) => !opt.pass);
